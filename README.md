@@ -9,16 +9,12 @@ Download the archive for your system from [GitHub Releases](https://github.com/j
 | System | Archive |
 | --- | --- |
 | Linux on x86-64 | `okrs-planner-linux-amd64.tar.gz` |
-| Linux on ARM64 | `okrs-planner-linux-arm64.tar.gz` |
 | macOS on Apple silicon | `okrs-planner-darwin-arm64.tar.gz` |
-| macOS on Intel | `okrs-planner-darwin-amd64.tar.gz` |
-| Windows on x86-64 | `okrs-planner-windows-amd64.zip` |
 
-Compare the archive’s SHA-256 hash with the entry in the release’s `SHA256SUMS`. From a writable directory containing the extracted executable, run `ADDR=127.0.0.1:3000 ./okrs-planner` on Linux or macOS. In Windows PowerShell, run
+Compare the archive’s SHA-256 hash with the entry in the release’s `SHA256SUMS`. From a writable directory containing the extracted executable, run
 
-```powershell
-$env:ADDR = "127.0.0.1:3000"
-.\okrs-planner.exe
+```sh
+ADDR=127.0.0.1:3000 ./okrs-planner
 ```
 
 Open [localhost:3000](http://localhost:3000). For upgrades, back up your database and replace the executable while the server is stopped. Keep the same working directory or set an absolute `DATABASE_URL`.
@@ -158,7 +154,7 @@ The server stores versioned JSON quarter snapshots per team. Changes are validat
 
 ## Continuous integration and releases
 
-[Build and release](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, version tags and manual runs. It tests the frontend and backend against SQLite and a disposable PostgreSQL service, builds the UI once, then compiles and tests the embedded application on native runners. The five packages are available as workflow artifacts for seven days. Use **Actions → Build and release → Run workflow** to build packages without publishing.
+[Build and release](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, version tags and manual runs. It tests the frontend and backend against SQLite and a disposable PostgreSQL service, builds the UI once, then compiles and tests the embedded application on native runners. The Linux AMD64 and Apple silicon packages are available as workflow artifacts for seven days. Use **Actions → Build and release → Run workflow** to build packages without publishing.
 
 To publish a release, tag a tested commit and push that tag. For example, from the commit you want to release, run
 
@@ -167,7 +163,7 @@ git tag -a v1.2.3 -m "Release v1.2.3"
 git push origin v1.2.3
 ```
 
-Choose an unused version. A tag such as `v1.2.3-rc.1` publishes a prerelease. A tag such as `v1.2.3` publishes a stable release. After all packages succeed, the publish job uses GitHub’s built-in token to create the release with generated notes, the five archives and `SHA256SUMS`. Only this job has write permission. Keep tag creation restricted to trusted maintainers. No personal access token or OIDC credentials are needed.
+Choose an unused version. A tag such as `v1.2.3-rc.1` publishes a prerelease. A tag such as `v1.2.3` publishes a stable release. After all packages succeed, the publish job uses GitHub’s built-in token to create the release with generated notes, both archives and `SHA256SUMS`. Only this job has write permission. Keep tag creation restricted to trusted maintainers. No personal access token or OIDC credentials are needed.
 
 ## Tests
 

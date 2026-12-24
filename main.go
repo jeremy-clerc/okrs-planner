@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 )
 
@@ -57,18 +58,36 @@ func dbError(w http.ResponseWriter, err error) bool {
 func server(db *sql.DB, identity Identity) http.Handler {
 	api := http.NewServeMux()
 	identity.Register(api)
-	api.HandleFunc("GET /api/teams", func(w http.ResponseWriter, r *http.Request) {
+	// Every team route goes through the same authentication and access checks.
+	teamRoute := func(pattern string, handle func(http.ResponseWriter, *http.Request, User)) {
+		api.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			user, err := identity.Current(r)
+			if errors.Is(err, errSignIn) {
+				fail(w, 401, errSignIn.Error())
+				return
+			}
+			if dbError(w, err) {
+				return
+			}
+			if user.denied[r.PathValue("id")] {
+				fail(w, 404, "Team not found.")
+				return
+			}
+			if user.ID == "" && r.Method != "GET" && r.Method != "HEAD" {
+				fail(w, 401, "Choose a username to save changes.")
+				return
+			}
+			handle(w, r, user)
+		})
+	}
+	teamRoute("GET /api/teams", func(w http.ResponseWriter, r *http.Request, user User) {
 		teams, err := listTeams(r.Context(), db)
 		if !dbError(w, err) {
-			respond(w, 200, map[string]any{"teams": teams, "username": identity.Username(r)})
+			teams = slices.DeleteFunc(teams, func(t TeamRef) bool { return user.denied[t.ID] })
+			respond(w, 200, map[string]any{"teams": teams, "username": user.Name, "userId": user.ID, "oidc": user.OIDC})
 		}
 	})
-	api.HandleFunc("POST /api/teams", func(w http.ResponseWriter, r *http.Request) {
-		username := identity.Username(r)
-		if username == "" {
-			fail(w, 401, "Choose a username to save changes.")
-			return
-		}
+	teamRoute("POST /api/teams", func(w http.ResponseWriter, r *http.Request, user User) {
 		var input struct {
 			Name string `json:"name"`
 		}
@@ -79,32 +98,32 @@ func server(db *sql.DB, identity Identity) http.Handler {
 			fail(w, 400, "Enter a team name of up to 60 characters.")
 			return
 		}
-		team, err := createTeam(r.Context(), db, input.Name, username)
+		team, err := createTeam(r.Context(), db, input.Name, user.Name)
 		if !dbError(w, err) {
 			respond(w, 201, team)
 		}
 	})
-	api.HandleFunc("GET /api/teams/{id}", func(w http.ResponseWriter, r *http.Request) {
+	teamRoute("GET /api/teams/{id}", func(w http.ResponseWriter, r *http.Request, user User) {
 		t, err := loadTeam(r.Context(), db, r.PathValue("id"))
 		if !dbError(w, err) {
 			respond(w, 200, t)
 		}
 	})
-	api.HandleFunc("PATCH /api/teams/{id}", func(w http.ResponseWriter, r *http.Request) {
-		username := identity.Username(r)
-		if username == "" {
-			fail(w, 401, "Choose a username to save changes.")
-			return
-		}
+	teamRoute("PATCH /api/teams/{id}", func(w http.ResponseWriter, r *http.Request, user User) {
 		var input teamUpdate
 		if decode(w, r, &input) {
-			updateTeam(r.Context(), db, w, r.PathValue("id"), username, input)
+			updateTeam(r.Context(), db, w, r.PathValue("id"), user, input)
 		}
 	})
 	mux := http.NewServeMux()
+	crossOrigin := http.NewCrossOriginProtection()
+	crossOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fail(w, http.StatusForbidden, "Cross-origin changes are not allowed.")
+	}))
+	protected := crossOrigin.Handler(api)
 	mux.Handle("/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		api.ServeHTTP(w, r)
+		protected.ServeHTTP(w, r)
 	}))
 	mux.Handle("/", http.FileServer(http.Dir("web/dist")))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,11 +140,15 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
+	identity, err := configuredIdentity(db)
+	if err != nil {
+		log.Fatal(err)
+	}
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = "0.0.0.0:3000"
 	}
-	svc := http.Server{Addr: addr, Handler: server(db, CookieIdentity{}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
+	svc := http.Server{Addr: addr, Handler: server(db, identity), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("OKR Planner listening on %s", addr)
 	log.Fatal(svc.ListenAndServe())
 }

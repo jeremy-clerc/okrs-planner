@@ -28,7 +28,11 @@ func (u teamUpdate) personalOnly() bool {
 	return u.Sizing != nil && u.Sizing.Estimate != nil && u.Sizing.Override == nil && !u.Sizing.ClearOverride
 }
 
-func (u teamUpdate) apply(t *Team, username string) error {
+func (u teamUpdate) apply(t *Team, user User) error {
+	// Treat labels as server-owned metadata, just like individual votes.
+	if u.Plan != nil {
+		u.Plan.Names = t.Plans[u.Quarter].Names
+	}
 	if u.Ranking != nil {
 		if !u.personalOnly() {
 			return errors.New("Save a personal ranking separately from plan changes.")
@@ -37,11 +41,11 @@ func (u teamUpdate) apply(t *Team, username string) error {
 		if !ok {
 			return errors.New("Select a saved quarter to rank objectives.")
 		}
-		if err := plan.saveRanking(username, u.Ranking); err != nil {
+		if err := plan.saveRanking(user.ID, u.Ranking); err != nil {
 			return err
 		}
 		t.Plans[u.Quarter] = plan
-		t.UpdatedBy = username
+		t.UpdatedBy = user.Name
 		return nil
 	}
 	if u.Name != nil {
@@ -50,7 +54,7 @@ func (u teamUpdate) apply(t *Team, username string) error {
 		}
 		t.Name = *u.Name
 	}
-	t.UpdatedBy = username
+	t.UpdatedBy = user.Name
 	if u.Plan == nil && u.Sizing == nil {
 		if u.Name == nil || u.Quarter != "" {
 			return errors.New("Provide a team name, quarterly plan or estimate.")
@@ -66,9 +70,9 @@ func (u teamUpdate) apply(t *Team, username string) error {
 		if item == nil {
 			return errConflict
 		}
-		return item.apply(*u.Sizing, username)
+		return item.apply(*u.Sizing, user.ID)
 	}
-	if err := u.Plan.reconcileSizes(previous, u.Sizing, username); err != nil {
+	if err := u.Plan.reconcileSizes(previous, u.Sizing, user.ID); err != nil {
 		return err
 	}
 	if err := u.Plan.validate(); err != nil {
@@ -79,7 +83,7 @@ func (u teamUpdate) apply(t *Team, username string) error {
 	return nil
 }
 
-func updateTeam(ctx context.Context, db *sql.DB, w http.ResponseWriter, id, username string, update teamUpdate) {
+func updateTeam(ctx context.Context, db *sql.DB, w http.ResponseWriter, id string, user User, update teamUpdate) {
 	for attempt := 0; attempt < 5; attempt++ {
 		team, err := loadTeam(ctx, db, id)
 		if dbError(w, err) {
@@ -89,13 +93,20 @@ func updateTeam(ctx context.Context, db *sql.DB, w http.ResponseWriter, id, user
 			dbError(w, errConflict)
 			return
 		}
-		if err := update.apply(&team, username); err != nil {
+		if err := update.apply(&team, user); err != nil {
 			if errors.Is(err, errConflict) {
 				dbError(w, err)
 			} else {
 				fail(w, 400, err.Error())
 			}
 			return
+		}
+		if plan, ok := team.Plans[update.Quarter]; ok && user.OIDC {
+			if plan.Names == nil {
+				plan.Names = make(map[string]string)
+			}
+			plan.Names[user.ID] = user.Name
+			team.Plans[update.Quarter] = plan
 		}
 		err = saveTeam(ctx, db, &team)
 		if errors.Is(err, errConflict) && update.personalOnly() {

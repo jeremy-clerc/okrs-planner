@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { api, APIError } from './api'
+import { api, APIError, type Account } from './api'
+import { SignIn } from './SignIn'
 import {
   currentQuarter,
   exportCSV,
@@ -73,7 +74,12 @@ type Popup =
 function App() {
   const [team, setTeam] = useState<Team>()
   const [teams, setTeams] = useState<TeamRef[]>([])
-  const [username, setUsername] = useState('')
+  const [account, setAccount] = useState<Account>({ username: '', userId: '', oidc: false })
+  const { username, userId, oidc } = account
+  const [signIn, setSignIn] = useState(false)
+  function setDemoName(name: string) {
+    setAccount({ username: name, userId: name, oidc: false })
+  }
   const [tab, setTab] = useState<Tab>(tabs[0])
   const [quarter, setQuarter] = useState(() => localStorage.getItem('quarter') || currentQuarter())
   const [ready, setReady] = useState(false)
@@ -109,15 +115,21 @@ function App() {
       const data = await api.list()
       const key = id ?? team?.id ?? localStorage.getItem('team')
       const next = data.teams.find((t) => t.id === key) ?? data.teams[0]
-      const full =
-        next && (next.id !== team?.id || next.revision !== team.revision) ? await api.get(next.id) : team
+      const full = !next
+        ? undefined
+        : next.id !== team?.id || next.revision !== team.revision || userId !== data.userId
+          ? await api.get(next.id)
+          : team
       if (seq !== sequence.current) return
-      setUsername(data.username)
+      setAccount({ username: data.username, userId: data.userId, oidc: data.oidc })
       setTeams(data.teams)
       if (full) setCurrent(full)
+      else setTeam(undefined)
       setReady(true)
     } catch (e) {
-      if (seq === sequence.current) report(e)
+      if (seq !== sequence.current) return
+      if (e instanceof APIError && e.status === 401) setSignIn(true)
+      else report(e)
     } finally {
       if (seq === sequence.current) setBusy(false)
     }
@@ -127,7 +139,7 @@ function App() {
   }, [])
   // Do not change the snapshot underneath an open form or a pending save.
   useEffect(() => {
-    if (!ready || busy || modal || profile) return
+    if (!ready || busy || modal || profile || signIn) return
     function refresh() {
       if (!document.hidden) void load(undefined, true)
     }
@@ -137,7 +149,7 @@ function App() {
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [ready, busy, modal, profile, team])
+  }, [ready, busy, modal, profile, team, signIn, userId])
 
   function show(dialog: Popup) {
     sequence.current++
@@ -176,7 +188,7 @@ function App() {
     try {
       if (newName !== undefined) {
         const result = await api.identify(newName)
-        setUsername(result.username)
+        setDemoName(result.username)
         setProfile(false)
         pending.current = null
       }
@@ -196,8 +208,12 @@ function App() {
         await load(team.id)
       }
       if (e instanceof APIError && e.status === 401 && operation) {
+        if (oidc) {
+          setSignIn(true)
+          return
+        }
         pending.current = operation
-        setUsername('')
+        setDemoName('')
         setProfile(true)
       }
       report(e)
@@ -206,6 +222,19 @@ function App() {
     }
   }
 
+  async function signOut() {
+    if (!oidc) return run(undefined, '')
+    setBusy(true)
+    try {
+      await api.logout()
+      location.replace('/?signin=out')
+    } catch (e) {
+      report(e)
+      setBusy(false)
+    }
+  }
+
+  if (signIn) return <SignIn expired={ready} />
   const alert = error && (
     <div role="alert" className="alert">
       {error}
@@ -229,7 +258,7 @@ function App() {
         )}
       </main>
     )
-  const profileDialog = profile && (
+  const profileDialog = !oidc && profile && (
     <Dialog
       title={username ? 'Change username' : 'Choose a username'}
       onClose={() => {
@@ -304,10 +333,16 @@ function App() {
       <main className="loading">
         <h1>OKR Planner</h1>
         <p>Create a team to start your first quarterly plan.</p>
+        {!modal && !profile && alert}
         <button className="button primary" onClick={() => show({ kind: 'newTeam' })}>
           <Plus />
           Create team
         </button>
+        {oidc && (
+          <button className="text-button" onClick={signOut}>
+            <LogOut size={15} /> Sign out
+          </button>
+        )}
         {teamDialog}
         {profileDialog}
       </main>
@@ -385,20 +420,22 @@ function App() {
                 {(dismiss) => (
                   <>
                     <div className="profile-name">{username || 'Guest'}</div>
-                    <button
-                      onClick={() => {
-                        dismiss()
-                        setProfile(true)
-                      }}
-                    >
-                      <UserRound />
-                      {username ? 'Change username' : 'Choose username'}
-                    </button>
+                    {!oidc && (
+                      <button
+                        onClick={() => {
+                          dismiss()
+                          setProfile(true)
+                        }}
+                      >
+                        <UserRound />
+                        {username ? 'Change username' : 'Choose username'}
+                      </button>
+                    )}
                     {username && (
                       <button
                         onClick={() => {
                           dismiss()
-                          run(undefined, '')
+                          void signOut()
                         }}
                       >
                         <LogOut />
@@ -505,7 +542,7 @@ function App() {
             <h3>Estimate together</h3>
             <p>
               Click the sprint size of an objective or dependency to add or change your estimate. Each
-              username counts once. The plan uses the average rounded to the nearest half sprint, with a
+              person counts once. The plan uses the average rounded to the nearest half sprint, with a
               minimum of 0.5. Override fixes the size while teammates continue estimating. Use average
               restores the calculation.
             </p>
@@ -524,8 +561,10 @@ function App() {
             </p>
             <h3>Shared workspace</h3>
             <p>
-              Choose your username from the user menu or at your first save. Anyone with access can edit
-              every team. Jira links open in a new tab.
+              {oidc
+                ? 'Your organization manages sign-in. You can edit the teams available to your account.'
+                : 'Choose your username from the user menu or at your first save. Anyone with access can edit every team.'}{' '}
+              Jira links open in a new tab.
             </p>
           </div>
         </Dialog>
@@ -543,7 +582,7 @@ function App() {
       {modal?.kind === 'ranking' && (
         <RankingDialog
           plan={plan}
-          username={username}
+          userId={userId}
           busy={busy}
           onClose={close}
           teamView={modal.teamView}
@@ -563,7 +602,7 @@ function App() {
           <EditorDialog
             error={profile ? null : alert}
             editor={modal}
-            username={username}
+            account={account}
             plan={plan}
             quarter={quarter}
             team={team}

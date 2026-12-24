@@ -76,7 +76,12 @@ func listTeams(ctx context.Context, db *sql.DB) ([]TeamRef, error) {
 	return refs, rows.Err()
 }
 
-func loadTeam(ctx context.Context, db *sql.DB, id string) (Team, error) {
+// Shared by normal requests and the transactional account migration.
+type teamStore interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func loadTeam(ctx context.Context, db teamStore, id string) (Team, error) {
 	t := Team{ID: id}
 	var plans string
 	err := db.QueryRowContext(ctx, `SELECT name,revision,updated_by,plans FROM teams WHERE id=$1`, id).Scan(&t.Name, &t.Revision, &t.UpdatedBy, &plans)
@@ -110,7 +115,7 @@ func createTeam(ctx context.Context, db *sql.DB, name, user string) (Team, error
 	return t, err
 }
 
-func saveTeam(ctx context.Context, db *sql.DB, t *Team) error {
+func saveTeam(ctx context.Context, db teamStore, t *Team) error {
 	plans, err := json.Marshal(t.Plans)
 	if err != nil {
 		return err

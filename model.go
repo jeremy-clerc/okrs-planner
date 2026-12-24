@@ -29,13 +29,14 @@ type TimeBlock struct {
 }
 
 type Plan struct {
-	Blocks       []TimeBlock  `json:"blocks"`
-	Rankings     Rankings     `json:"rankings,omitempty"`
-	Period       *Period      `json:"period,omitempty"`
-	Sprints      float64      `json:"sprints"`
-	Members      []Member     `json:"members"`
-	Objectives   []Objective  `json:"objectives"`
-	Dependencies []Dependency `json:"dependencies"`
+	Names        map[string]string `json:"names,omitempty"`
+	Blocks       []TimeBlock       `json:"blocks"`
+	Rankings     Rankings          `json:"rankings,omitempty"`
+	Period       *Period           `json:"period,omitempty"`
+	Sprints      float64           `json:"sprints"`
+	Members      []Member          `json:"members"`
+	Objectives   []Objective       `json:"objectives"`
+	Dependencies []Dependency      `json:"dependencies"`
 }
 
 type Member struct {

@@ -26,6 +26,7 @@ export function defaultBlocks(): TimeBlock[] {
 }
 export type Period = { start: string; end: string; manual: boolean }
 export type Plan = {
+  names?: Record<string, string>
   period?: Period
   blocks?: TimeBlock[] | null
   rankings?: Record<string, string[]>

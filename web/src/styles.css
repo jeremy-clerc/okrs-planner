@@ -2128,3 +2128,47 @@ dialog:has(.rank-tabs) {
     gap: 12px;
   }
 }
+
+main.signin {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 28px 0;
+}
+.signin .panel {
+  width: min(100%, 430px);
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow:
+    0 16px 48px #1328670c,
+    0 3px 6px #13286704;
+}
+.signin-header {
+  padding: 28px 30px;
+  height: 182px;
+  background: #f7faff url('/summit.svg') right bottom / auto 96% no-repeat;
+  border-bottom: 1px solid var(--line);
+}
+.signin-body {
+  padding: 28px clamp(20px, 5vw, 32px) 32px;
+}
+.signin h1 {
+  font-size: 24px;
+  letter-spacing: -0.75px;
+}
+.signin p {
+  margin-top: 12px;
+  line-height: 1.55;
+}
+.signin p:not(.negative) {
+  color: #53617b;
+}
+.signin a {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  text-decoration: none;
+}

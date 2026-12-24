@@ -1,3 +1,4 @@
+import type { Account } from './api'
 import { useState } from 'react'
 import { PeriodEditor } from './PeriodEditor'
 import { SizingFields, sizingChange } from './Sizing'
@@ -34,7 +35,7 @@ type Props = Close & {
   team: Team
   plan: Plan
   quarter: string
-  username: string
+  account: Account
   save: (data?: Partial<Plan>, sizing?: SizingEdit) => void
 }
 function ObjectiveEditor({
@@ -44,7 +45,7 @@ function ObjectiveEditor({
   quarter,
   save,
   error,
-  username,
+  account,
   ...rest
 }: Props & { item?: Objective }) {
   const [icon, setIcon] = useState(item?.icon ?? 'target')
@@ -132,7 +133,8 @@ function ObjectiveEditor({
           key={'s' + copy}
           item={item}
           initial={item ? undefined : initial?.size}
-          username={username}
+          account={account}
+          names={plan.names}
         >
           <label>
             Priority
@@ -167,7 +169,7 @@ function ObjectiveEditor({
 }
 
 export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
-  const { busy, plan, save, onClose, quarter, error, username } = props
+  const { busy, plan, save, onClose, quarter, error, account } = props
   const rest = { busy, onClose }
   switch (editor.kind) {
     case 'estimate': {
@@ -184,7 +186,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
           >
             {error}
             <h3 className="estimate-title">{item.title}</h3>
-            <SizingFields item={item} username={username} standalone />
+            <SizingFields item={item} account={account} names={plan.names} standalone />
           </Form>
         </Dialog>
       )
@@ -291,7 +293,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
               Requesting team
               <input name="from" required maxLength={80} pattern=".*\S.*" defaultValue={d?.from} />
             </label>
-            <SizingFields item={d} username={username}>
+            <SizingFields item={d} account={account} names={plan.names}>
               <label>
                 Decision
                 <select name="status" defaultValue={d?.status ?? 'pending'}>

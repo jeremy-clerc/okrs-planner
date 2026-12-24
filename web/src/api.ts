@@ -1,5 +1,7 @@
 import type { Team, TeamRef, Plan, SizingEdit } from './planning'
 
+export type Account = { username: string; userId: string; oidc: boolean }
+
 export class APIError extends Error {
   constructor(
     public status: number,
@@ -21,12 +23,13 @@ async function request<T>(url: string, method = 'GET', body?: unknown): Promise<
 }
 
 export const api = {
-  list: () => request<{ teams: TeamRef[]; username: string }>('teams'),
+  list: () => request<Account & { teams: TeamRef[] }>('teams'),
   get: (id: string) => request<Team>('teams/' + id),
   create: (name: string) => request<Team>('teams', 'POST', { name }),
   update: (
     team: Team,
     change: { quarter: string; plan?: Plan; sizing?: SizingEdit; ranking?: string[] } | { name: string },
   ) => request<Team>('teams/' + team.id, 'PATCH', { revision: team.revision, ...change }),
+  logout: () => request('auth/logout', 'POST', {}),
   identify: (username: string) => request<{ username: string }>('session', 'POST', { username }),
 }

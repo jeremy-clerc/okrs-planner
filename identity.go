@@ -2,13 +2,22 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
 	"net/http"
 )
 
-// Replace this adapter with a verified SSO identity and login routes before
-// deploying outside a trusted group. The demo cookie is deliberately unsigned.
+var errSignIn = errors.New("Sign in to access the planner.")
+
+// ID owns estimates and rankings. Name is a display label only.
+type User struct {
+	ID     string
+	Name   string
+	OIDC   bool
+	denied map[string]bool
+}
+
 type Identity interface {
-	Username(*http.Request) string
+	Current(*http.Request) (User, error)
 	Register(*http.ServeMux)
 }
 
@@ -16,16 +25,17 @@ type CookieIdentity struct{}
 
 const cookieName = "okr_username"
 
-func (CookieIdentity) Username(r *http.Request) string {
+// An anonymous reader is permitted only in demo mode.
+func (CookieIdentity) Current(r *http.Request) (User, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
-		return ""
+		return User{}, nil
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(c.Value)
 	if err != nil || !validText(string(decoded), 50) {
-		return ""
+		return User{}, nil
 	}
-	return string(decoded)
+	return User{ID: string(decoded), Name: string(decoded)}, nil
 }
 
 func (CookieIdentity) Register(mux *http.ServeMux) {

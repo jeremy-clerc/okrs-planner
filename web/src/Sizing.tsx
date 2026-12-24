@@ -1,3 +1,4 @@
+import type { Account } from './api'
 import { useState, type ReactNode } from 'react'
 import { PencilLine, UsersRound } from 'lucide-react'
 import { roundedMean, sprints, type Sizing, type SizingEdit } from './planning'
@@ -44,20 +45,25 @@ export function sizingChange(form: FormData, id: string, item?: Sizing): SizingE
 }
 
 type Props = {
-  username: string
+  account: Account
+  names?: Record<string, string>
   item?: Sizing
   initial?: number
   children?: ReactNode
   standalone?: boolean
 }
 
-export function SizingFields({ username, item, initial, children, standalone }: Props) {
+export function SizingFields({ account, names, item, initial, children, standalone }: Props) {
+  function displayName(id: string) {
+    if (id === account.userId) return account.username || 'You'
+    return names && Object.hasOwn(names, id) ? names[id] : id
+  }
   const votes = new Map(Object.entries(item?.estimates ?? {}))
-  const own = votes.get(username)
+  const own = votes.get(account.userId)
   const [input, setInput] = useState(String(own ?? initial ?? ''))
   const [manual, setManual] = useState(item?.override != null)
   const [override, setOverride] = useState(String(item?.override ?? ''))
-  if (input && Number(input) > 0) votes.set(username, Number(input))
+  if (input && Number(input) > 0) votes.set(account.userId, Number(input))
   const average = roundedMean([...votes.values()])
   const effective = manual ? Number(override) || undefined : (average ?? item?.size)
   const requireEstimate =
@@ -124,12 +130,12 @@ export function SizingFields({ username, item, initial, children, standalone }: 
               {votes.size} {votes.size === 1 ? 'estimate' : 'estimates'}
             </summary>
             <div className="voters">
-              {[...votes].map(([name, value]) => (
-                <div className="row" key={name}>
-                  <Avatar name={name || 'You'} />
+              {[...votes].map(([id, value]) => (
+                <div className="row" key={id}>
+                  <Avatar name={displayName(id)} />
                   <span>
-                    {name || 'You'}
-                    {name && name === username ? ' (you)' : ''}
+                    {displayName(id)}
+                    {id && id === account.userId ? ' (you)' : ''}
                   </span>
                   <strong>{sprints(value)}</strong>
                 </div>

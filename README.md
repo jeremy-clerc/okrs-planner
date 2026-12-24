@@ -4,7 +4,7 @@ Plan a team's quarter by ranking objectives against available person-sprints. A 
 
 ## Run locally
 
-Use Go 1.24 or newer, a C compiler for the SQLite driver, and Node.js 24 with npm. From the repository root, run
+Use Go 1.25 or newer, a C compiler for the SQLite driver, and Node.js 24 with npm. From the repository root, run
 
 ```sh
 npm ci --prefix web
@@ -12,13 +12,13 @@ npm run build --prefix web
 go run .
 ```
 
-Open [localhost:3000](http://localhost:3000). An empty database starts with an editable Platform Team for the current UTC quarter. Its Jira URLs are examples. To start with a blank database, set `SEED_DEMO=false` before the first launch. Starting the app again preserves saved plans.
+Open [localhost:3000](http://localhost:3000). With no authentication settings the app runs in demo mode. For a shared deployment, [configure OpenID Connect](#sign-in-with-openid-connect). An empty database starts with an editable Platform Team for the current UTC quarter. Its Jira URLs are examples. To start with a blank database, set `SEED_DEMO=false` before the first launch. Starting the app again preserves saved plans.
 
 For frontend development, keep the Go server on port 3000 and run `npm run dev --prefix web` in another terminal. Vite proxies `/api` to Go. The Go server serves the most recent build in `web/dist`.
 
 ## Plan a quarter
 
-1. Choose or create a team in the header, then select a quarter. Choose a username from the account menu or at your first save.
+1. Choose or create a team in the header, then select a quarter. In demo mode, choose a username from the account menu or at your first save. In SSO mode, sign in with your organization’s account.
 2. Open **Team capacity**. Review the quarter length and add people with a capacity from 0 to 1 and their holiday weeks. A new quarter copies the most recent preceding roster, or the earliest saved roster if none precedes it. It starts with no holidays, dependencies, objectives or rankings. The first save creates an independent snapshot.
 3. Open **Blocked time** in Planner or Team capacity to adjust reservations.
 4. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
@@ -37,7 +37,7 @@ Open **Rank objectives** and pick your favorites in priority order, or choose **
 
 Each person's first pick earns one point per objective in the pool, then one less point per place. With eight objectives, a top three earns 8, 7 and 6 points. Unranked objectives earn zero. The team proposal sorts by total points and breaks ties using the current plan order. A deleted objective drops out of all rankings. Adding or removing an objective changes the pool size used in scoring.
 
-**Team proposal** previews the capacity cutoff after blocked time and dependencies. **Apply to plan** makes that order the shared priority. Subsequent votes never reorder the shared plan automatically. The manual controls remain available. As with estimates, rankings use the selected username and are visible in the team API.
+**Team proposal** previews the capacity cutoff after blocked time and dependencies. **Apply to plan** makes that order the shared priority. Subsequent votes never reorder the shared plan automatically. The manual controls remain available. As with estimates, rankings belong to the signed-in account or demo username and are visible in the team API.
 
 ### Reserve blocked time
 
@@ -47,7 +47,7 @@ The planner shows blocked time separately and flags a shortfall if it and accept
 
 ### Estimate together
 
-Click a sprint size in **Planner** or **Dependencies** to open **Sprint estimates**. Enter your own estimate and save. Everyone can see the individual estimates. Each username has one estimate per item per quarter, and changing your number replaces your previous contribution. A new item uses its creator’s estimate. For a copied objective, the old size is suggested as the new creator’s estimate. The old votes stay in their original quarter. Sample items retain their starting sizes until someone estimates them.
+Click a sprint size in **Planner** or **Dependencies** to open **Sprint estimates**. Enter your own estimate and save. Everyone can see the individual estimates. Each participant has one estimate per item per quarter, and changing your number replaces your previous contribution. A new item uses its creator’s estimate. For a copied objective, the old size is suggested as the new creator’s estimate. The old votes stay in their original quarter. Sample items retain their starting sizes until someone estimates them.
 
 The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. Ties round up, with a minimum of 0.5 for positive work. For example, 3 and 4.5 average to 3.75, so the plan uses 4. Choose **Override** to specify an exact manual size with up to two decimals. Estimates can still change while the override is active. **Use average** restores the latest calculation. Both the capacity cutoff and CSV export use the effective size.
 
@@ -64,8 +64,9 @@ The planner deducts blocked time and accepted dependencies before taking whole o
 | `ADDR` | `0.0.0.0:3000` | Go HTTP listen address. Use `127.0.0.1:3000` for local-only access. |
 | `DATABASE_URL` | `data/planner.db` | A SQLite path or DSN, or a `postgres://` or `postgresql://` URL. |
 | `SEED_DEMO` | `true` | Set to `false` to skip the sample on an empty database. |
+| `AUTH_MODE` | `demo` unless an `OIDC_*` variable is present | Set to `oidc` for SSO. Explicit `demo` enables unverified usernames. |
 
-For PostgreSQL, supply a connection URL for an existing database with permission to create the `teams` table. For example, with credentials supplied by the deployment environment, run
+For PostgreSQL, supply a connection URL for an existing database with permission to create the `teams` table and, when using SSO, the `oidc_sessions` table and its index. For example, with credentials supplied by the deployment environment, run
 
 ```sh
 DATABASE_URL='postgres://planner@db.example.org/okrs?sslmode=verify-full' SEED_DEMO=false go run .
@@ -73,9 +74,48 @@ DATABASE_URL='postgres://planner@db.example.org/okrs?sslmode=verify-full' SEED_D
 
 The same schema and queries run on both drivers. Switching the URL selects a separate data store. Existing SQLite records require a separate transfer. Keep the SQLite data directory on a persistent volume and use a SQLite-aware backup when the service is running.
 
-### Collaboration and identity
+## Sign in with OpenID Connect
 
-This proof of concept is for a trusted group. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned, HTTP-only, SameSite=Lax cookie for one year and records the last editor per team. Signing out clears that cookie. For production, replace the `Identity` adapter in `identity.go` with verified SSO, protect read routes, and add team-level authorization.
+1. Register a **confidential web application** with your identity provider. Enable the authorization code flow with PKCE (S256) and a client secret. Assign the application to the people who should be able to use the planner.
+2. Register the exact redirect URI `https://planner.example.org/api/auth/callback`, replacing the hostname with your public domain. Use the same origin for the UI and API. For local testing, HTTP is allowed on loopback, for example `http://localhost:3000/api/auth/callback`.
+3. Supply the settings below to the Go server. Inject `OIDC_CLIENT_SECRET` from your deployment’s secret store. Keep secrets out of the web build, repository and logs. The issuer must match the provider’s discovery metadata, including any tenant path.
+4. Start the server and choose **Continue with SSO**. Check that the account menu shows your name, that only authorized teams appear, and that **Sign out** takes you back to the sign-in screen.
+
+```sh
+export AUTH_MODE=oidc
+export OIDC_ISSUER_URL=https://login.example.org/realms/company
+export OIDC_CLIENT_ID=okr-planner
+export OIDC_REDIRECT_URL=https://planner.example.org/api/auth/callback
+export SEED_DEMO=false
+# OIDC_CLIENT_SECRET is supplied separately by the deployment.
+go run .
+```
+
+Set `AUTH_MODE=oidc` explicitly in a shared deployment so startup fails if configuration is missing or discovery fails. Serve the app over HTTPS and forward the original Host header if using a reverse proxy. Avoid logging callback query strings. The Go server needs outbound access to discovery, the token endpoint and the provider’s public signing keys.
+
+### Access and sessions
+
+All team reads and writes require sign-in in OIDC mode. Demo cookies are ignored and the username endpoint is disabled. By default, anyone admitted by the provider for this client can create teams and read and edit all teams. With a public or multi-organization issuer, restrict application assignment or require a group before allowing access.
+
+| Optional setting | Behavior |
+| --- | --- |
+| `OIDC_SCOPES` | Space-separated scopes, default `openid profile email`. The app always requests `openid`. Include `groups` if your provider requires that scope to issue the claim. |
+| `OIDC_REQUIRED_GROUP` | Require an exact group name or ID, such as `planning-staff`, for the entire workspace. |
+| `OIDC_TEAM_GROUPS` | JSON mapping team IDs to required groups, for example `{"platform":"engineering"}`. Find IDs in the signed-in `GET /api/teams` response. Unlisted teams, including newly created ones, remain shared with everyone admitted to the workspace. |
+
+Group checks use a string array in the signed ID token’s `groups` claim. If a required group is absent, access is denied. A team-specific group applies in addition to the workspace group. Membership is refreshed at the next sign-in. All users with access to a team have the same editing permissions.
+
+The backend discovers the provider and validates state, PKCE, token signature, issuer, audience, expiry and nonce. A sign-in attempt expires after ten minutes. The browser receives an opaque HTTP-only, SameSite=Lax cookie, marked Secure on HTTPS. Sessions live in the planner database and expire at the earlier of ID token expiry or eight hours. The planner discards provider tokens after sign-in. **Sign out** revokes the current planner session and leaves the provider session active.
+
+### Moving demo votes to SSO
+
+Each account has a stable key derived from the issuer and subject (`sub`). Names and email addresses are display labels only. Existing demo rankings and estimates keep counting and remain separate from SSO contributions unless explicitly linked.
+
+To link historical votes, back up the database, stop other writers and verify the provider subject for each demo username. For one startup, set `OIDC_LEGACY_USERS` to a JSON object such as `{"Ana":"subject-from-provider"}`. The server transfers matching rankings and estimates across all teams and quarters in one transaction. If both accounts contributed to the same vote, startup stops and the transfer rolls back. Remove this setting after success. No migration is needed for an empty database.
+
+### Demo mode and collaboration
+
+Use demo mode only with a trusted group and a separate database. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned HTTP-only, SameSite=Lax cookie for one year. Signing out clears that cookie.
 
 The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
@@ -88,4 +128,4 @@ npm test --prefix web
 npm run build --prefix web
 ```
 
-Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database when running `go test ./...` to include the PostgreSQL integration test. It creates a team and writes two quarterly plans. SQLite tests use isolated databases.
+The tests run a local OIDC provider with signed tokens. They require no external account or credentials. Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database when running `go test ./...` to include the PostgreSQL API and session tests. SQLite tests use isolated databases.

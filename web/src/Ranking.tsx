@@ -74,7 +74,7 @@ function Pick({ item, index, last, move, remove }: PickProps) {
 
 type Props = Close & {
   plan: Plan
-  username: string
+  userId: string
   teamView: boolean
   busy: boolean
   error: ReactNode
@@ -85,7 +85,7 @@ type Props = Close & {
 }
 export function RankingDialog({
   plan,
-  username,
+  userId,
   teamView,
   busy,
   error,
@@ -96,7 +96,7 @@ export function RankingDialog({
   onClose,
 }: Props) {
   const { objectives, rankings = {} } = plan
-  const saved = Object.hasOwn(rankings, username) ? rankings[username] : []
+  const saved = Object.hasOwn(rankings, userId) ? rankings[userId] : []
   const [draft, setDraft] = useState(saved)
   const dirty = saved.length !== draft.length || draft.some((id, i) => saved[i] !== id)
   const items = new Map(objectives.map((o) => [o.id, o]))

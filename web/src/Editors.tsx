@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { PeriodEditor } from './PeriodEditor'
 import { SizingFields, sizingChange } from './Sizing'
 import { Dialog, Form, field, icons, ObjectiveIcon, type Close } from './ui'
 import {
   quarterLabel,
+  holidayLimit,
   type Team,
   type Member,
   type Objective,
@@ -237,7 +239,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
                   type="number"
                   step=".01"
                   min={0}
-                  max={plan.sprints * 2}
+                  max={holidayLimit(plan.sprints)}
                   defaultValue={m?.holidays ?? 0}
                   required
                 />
@@ -303,32 +305,8 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
         </Dialog>
       )
     }
-    case 'length': {
-      const min = Math.max(1, ...plan.members.map((m) => Math.ceil(m.holidays / 2)))
-      return (
-        <Dialog title="Quarter length" onClose={onClose}>
-          <Form {...rest} onSave={(data) => save({ sprints: Number(field(data, 'sprints')) })}>
-            {error}
-            <label>
-              Number of sprints
-              <input
-                required
-                name="sprints"
-                data-focus
-                type="number"
-                min={min}
-                max={52}
-                defaultValue={plan.sprints}
-              />
-            </label>
-            <p>
-              Each sprint lasts two weeks.{' '}
-              {min > 1 ? 'Existing holidays require at least ' + min + ' sprints.' : ''}
-            </p>
-          </Form>
-        </Dialog>
-      )
-    }
+    case 'length':
+      return <PeriodEditor {...props} />
     case 'delete':
       return (
         <Dialog title="Confirm removal" onClose={onClose}>

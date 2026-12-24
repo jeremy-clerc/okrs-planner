@@ -31,7 +31,8 @@ type TimeBlock struct {
 type Plan struct {
 	Blocks       []TimeBlock  `json:"blocks"`
 	Rankings     Rankings     `json:"rankings,omitempty"`
-	Sprints      int          `json:"sprints"`
+	Period       *Period      `json:"period,omitempty"`
+	Sprints      float64      `json:"sprints"`
 	Members      []Member     `json:"members"`
 	Objectives   []Objective  `json:"objectives"`
 	Dependencies []Dependency `json:"dependencies"`
@@ -80,8 +81,11 @@ func validLink(link string) bool {
 }
 
 func (p Plan) validate() error {
-	if p.Sprints < 1 || p.Sprints > 52 || p.Members == nil || p.Objectives == nil || p.Dependencies == nil {
-		return errors.New("A plan needs a roster, objectives, dependencies and 1–52 sprints.")
+	if err := p.validateLength(); err != nil {
+		return err
+	}
+	if p.Members == nil || p.Objectives == nil || p.Dependencies == nil {
+		return errors.New("A plan needs a roster, objectives and dependencies.")
 	}
 	ids := make(map[string]bool)
 	checkID := func(id string) bool {
@@ -106,7 +110,7 @@ func (p Plan) validate() error {
 		}
 	}
 	for _, m := range p.Members {
-		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, float64(2*p.Sprints)) {
+		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, 2*p.Sprints) {
 			return errors.New("Check member names, capacity (0–1) and holiday weeks within the quarter.")
 		}
 	}
@@ -125,10 +129,12 @@ func (p Plan) validate() error {
 
 func sampleTeam(now time.Time) Team {
 	key := fmt.Sprintf("%d-Q%d", now.Year(), (now.Month()-1)/3+1)
+	period := calendarPeriod(now)
+	count, _ := period.duration()
 	return Team{ID: "platform", Name: "Platform Team", Revision: 1, UpdatedBy: "Sample data", Plans: map[string]Plan{
 		key: {
-			Sprints: 6,
-			Blocks:  []TimeBlock{{"Interrupt / MRO", "people", 1}, {"Fun / Innovation", "percent", 10}},
+			Period: period, Sprints: count,
+			Blocks: []TimeBlock{{"Interrupt / MRO", "people", 1}, {"Fun / Innovation", "percent", 10}},
 			Members: []Member{
 				{"m1", "Maya Chen", 1, 1}, {"m2", "Alex Rivera", 1, 0}, {"m3", "Sam Lee", 1, 2},
 				{"m4", "Nina Patel", 1, 0}, {"m5", "Jordan Kim", 0.75, 0}, {"m6", "Theo Rossi", 0.5, 0},

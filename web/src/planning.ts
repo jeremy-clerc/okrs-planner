@@ -24,7 +24,9 @@ export function defaultBlocks(): TimeBlock[] {
     { name: 'Fun / Innovation', unit: 'percent', amount: 10 },
   ]
 }
+export type Period = { start: string; end: string; manual: boolean }
 export type Plan = {
+  period?: Period
   blocks?: TimeBlock[] | null
   rankings?: Record<string, string[]>
   sprints: number
@@ -54,12 +56,39 @@ export function quarterLabel(q: string) {
   return q.slice(-2) + ' ' + q.slice(0, 4)
 }
 
+// Calendar dates are inclusive. UTC arithmetic avoids daylight-saving shifts.
+export function calendarPeriod(quarter: string): Period {
+  const year = Number(quarter.slice(0, 4))
+  const month = (Number(quarter.at(-1)) - 1) * 3
+  const date = (offset: number, day: number) =>
+    new Date(Date.UTC(year, month + offset, day)).toISOString().slice(0, 10)
+  return { start: date(0, 1), end: date(3, 0), manual: false }
+}
+
+export function periodDays({ start, end }: Period) {
+  return 1 + (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000
+}
+export function weekLabel(days: number) {
+  const weeks = Math.floor(days / 7)
+  const extra = days % 7
+  return [
+    weeks ? weeks + (weeks === 1 ? ' week' : ' weeks') : '',
+    extra ? extra + (extra === 1 ? ' day' : ' days') : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+export const displayAmount = (amount: number) => Number(amount.toFixed(2))
+export const holidayLimit = (sprintCount: number) => Math.floor(sprintCount * 200 + 1e-9) / 100
+
 export function planFor(team: Team, quarter: string): Plan {
   if (team.plans[quarter]) return team.plans[quarter]
   const keys = Object.keys(team.plans).sort()
   const previous = team.plans[keys.filter((q) => q < quarter).at(-1) ?? keys[0]]
+  const period = calendarPeriod(quarter)
   return {
-    sprints: previous?.sprints ?? 6,
+    period,
+    sprints: periodDays(period) / 14,
     blocks: defaultBlocks(),
     members: previous?.members.map((m) => ({ ...m, holidays: 0 })) ?? [],
     objectives: [],
@@ -67,19 +96,21 @@ export function planFor(team: Team, quarter: string): Plan {
   }
 }
 
-// Work with integer ticks. The finest possible increment is 0.01 capacity
-// multiplied by 0.01 weeks and divided by two weeks per sprint.
-const scale = 20000
+// Keep whole days and decimal inputs exact until presentation. One day is
+// 100^4 units for hundredth-week holidays, hundredth-person allocations and
+// hundredth-of-a-percent blocks. One sprint is exactly fourteen days.
+const scale = 14 * 100 ** 4
 const ticks = (size: number) => Math.round(size * scale)
 const memberTicks = (member: Member, sprints: number) =>
-  Math.round(member.capacity * 100) * (sprints * 200 - Math.round(member.holidays * 100))
+  Math.round(member.capacity * 100) *
+  (Math.round(sprints * 1400) - 7 * Math.round(member.holidays * 100)) *
+  10000
 export const availableFor = (member: Member, sprints: number) => memberTicks(member, sprints) / scale
 
-// Every percentage uses the same holiday-adjusted capacity. Each block
-// is rounded to the closest representable tick, independent of list order.
 function blockTicks(block: TimeBlock, totalTicks: number, sprintCount: number) {
-  if (block.unit === 'percent') return Math.round((totalTicks * Math.round(block.amount * 100)) / 10000)
-  return ticks(block.amount) * (block.unit === 'people' ? sprintCount : 1)
+  if (block.unit === 'percent') return (totalTicks / 10000) * Math.round(block.amount * 100)
+  if (block.unit === 'people') return (ticks(sprintCount) / 100) * Math.round(block.amount * 100)
+  return ticks(block.amount)
 }
 export function blockCost(block: TimeBlock, total: number, sprintCount: number) {
   return blockTicks(block, ticks(total), sprintCount) / scale
@@ -115,11 +146,12 @@ export function summarize(plan: Plan) {
     count,
     backlog: backlog / scale,
     below: plan.objectives.length - count,
-    percent: total ? Math.round(((blocked + reserved + planned) * 100) / total) : 0,
+    percent: total ? Math.round(((blocked + reserved + planned) * 1000) / total) / 10 : 0,
   }
 }
 export type Summary = ReturnType<typeof summarize>
-export const sprints = (n: number) => n + (n === 1 ? ' sprint' : ' sprints')
+export const sprints = (n: number) =>
+  displayAmount(n) + (displayAmount(n) === 1 ? ' sprint' : ' sprints')
 export function jiraKey(link: string) {
   const match = link.match(/\b[A-Z][A-Z_0-9]+-\d+\b/i)
   return match ? match[0].toUpperCase() : 'Jira issue'
@@ -127,6 +159,14 @@ export function jiraKey(link: string) {
 export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summary) {
   const rows = [
     ['Team', team.name, 'Quarter', quarterLabel(quarter)],
+    [
+      'Start date',
+      plan.period?.start ?? '',
+      'End date',
+      plan.period?.end ?? '',
+      'Sprint count',
+      plan.period && !plan.period.manual ? 'Automatic' : 'Manual',
+    ],
     [
       'Sprints per person',
       plan.sprints,

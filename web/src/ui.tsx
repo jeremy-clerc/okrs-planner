@@ -296,11 +296,18 @@ export function Form({
   busy,
   submit = 'Save changes',
   danger = false,
+  disabled = false,
 }: Child &
-  Close & { onSave: (form: FormData) => void; busy: boolean; submit?: string; danger?: boolean }) {
+  Close & {
+    onSave: (form: FormData) => void
+    busy: boolean
+    submit?: string
+    danger?: boolean
+    disabled?: boolean
+  }) {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!busy) onSave(new FormData(event.currentTarget))
+    if (!busy && !disabled) onSave(new FormData(event.currentTarget))
   }
   return (
     <form onSubmit={save}>
@@ -309,7 +316,11 @@ export function Form({
         <button type="button" className="button" onClick={onClose}>
           Cancel
         </button>
-        <button type="submit" className={'button ' + (danger ? 'danger' : 'primary')} disabled={busy}>
+        <button
+          type="submit"
+          className={'button ' + (danger ? 'danger' : 'primary')}
+          disabled={busy || disabled}
+        >
           {busy ? 'Saving…' : submit}
         </button>
       </footer>

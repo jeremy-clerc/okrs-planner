@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {
   availableFor,
   currentQuarter,
+  calendarPeriod,
+  periodDays,
+  weekLabel,
   planFor,
   summarize,
   roundedMean,
@@ -41,7 +44,7 @@ test('accepted work comes first and the first oversized objective sets the cutof
     count: 1,
     backlog: 3.5,
     below: 2,
-    percent: 65,
+    percent: 64.5,
   })
   const reordered = { ...base, objectives: [base.objectives[0], base.objectives[2], base.objectives[1]] }
   assert.equal(summarize(reordered).count, 2)
@@ -66,12 +69,13 @@ test('a decimal exact fit stays above the line', () => {
   assert.equal(stats.remaining, 0)
   assert.equal(stats.percent, 100)
 })
-test('quarters inherit roster and sprint count without reusing holidays, requests, or estimates', () => {
+test('quarters inherit the roster and calculate their own sprint count without reusing holidays, requests, or estimates', () => {
   const team = { plans: { '2026-Q3': base, '2027-Q2': { ...base, members: [] } } }
   const next = planFor(team, '2027-Q1')
   assert.deepEqual(next, {
     members: base.members.map((m) => ({ ...m, holidays: 0 })),
-    sprints: 6,
+    period: { start: '2027-01-01', end: '2027-03-31', manual: false },
+    sprints: 90 / 14,
     blocks: defaultBlocks(),
     dependencies: [],
     objectives: [],
@@ -152,4 +156,43 @@ test('team proposal forecasts the same cutoff as applying the order', () => {
   const objectives = teamProposal(plan).map((row) => row.item)
   assert.equal(summarize({ ...plan, objectives }).count, 1)
   assert.equal(plan.objectives[0].id, 'large')
+})
+
+test('calendar periods are inclusive, account for leap years and include partial sprints', () => {
+  for (const [quarter, days] of [
+    ['2027-Q1', 90],
+    ['2028-Q1', 91],
+    ['2027-Q2', 91],
+    ['2027-Q3', 92],
+    ['2027-Q4', 92],
+  ]) {
+    const period = calendarPeriod(quarter)
+    assert.equal(periodDays(period), days)
+    assert.equal(planFor({ plans: {} }, quarter).sprints, days / 14)
+  }
+  assert.equal(weekLabel(91), '13 weeks')
+  assert.equal(weekLabel(92), '13 weeks 1 day')
+  assert.equal(periodDays({ start: '2027-03-10', end: '2027-03-23' }), 14)
+})
+test('capacity retains partial days until display and prorates holidays before blocked time', () => {
+  const plan = {
+    ...planFor({ plans: {} }, '2027-Q2'),
+    members: [
+      { capacity: 1, holidays: 0 },
+      { capacity: 0.5, holidays: 1 },
+    ],
+  }
+  const stats = summarize(plan)
+  assert.equal(stats.total, 9.5)
+  assert.equal(stats.blocked, 7.45)
+  assert.equal(stats.objectiveBudget, 2.05)
+  const exact = {
+    ...plan,
+    sprints: 92 / 14,
+    members: [{ capacity: 1, holidays: 0 }],
+    blocks: [{ unit: 'people', amount: 1 }],
+  }
+  assert.equal(summarize(exact).remaining, 0)
+  const close = { ...exact, sprints: 90 / 14, blocks: [], objectives: [{ size: 6.43 }] }
+  assert.equal(summarize(close).count, 0)
 })

@@ -2096,3 +2096,35 @@ dialog:has(.rank-tabs) {
     display: none;
   }
 }
+.mode-label {
+  display: inline-block;
+  vertical-align: 1px;
+  color: #51658a;
+  background: #edf2fa;
+  padding: 1px 7px;
+  border-radius: 6px;
+  margin-left: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.period-reset {
+  font-size: 12px;
+  color: #687995;
+  flex-wrap: wrap;
+  margin-top: -9px;
+}
+.period-reset .text-button {
+  font-size: 12px;
+}
+.fields .date-inputs input {
+  min-width: 0;
+  padding: 0 7px;
+}
+@media (max-width: 440px) {
+  .date-inputs {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

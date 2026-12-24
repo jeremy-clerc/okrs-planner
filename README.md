@@ -19,11 +19,17 @@ For frontend development, keep the Go server on port 3000 and run `npm run dev -
 ## Plan a quarter
 
 1. Choose or create a team in the header, then select a quarter. Choose a username from the account menu or at your first save.
-2. Open **Team capacity**. Click the quarter length to set the sprint count. Add people with a capacity from 0 to 1 and their holiday weeks. A new quarter initially uses the preceding roster and sprint count, falling back to the earliest saved roster or six sprints. It starts with no holidays, dependencies or objectives. The first save creates an independent snapshot.
+2. Open **Team capacity**. Review the quarter length and add people with a capacity from 0 to 1 and their holiday weeks. A new quarter copies the most recent preceding roster, or the earliest saved roster if none precedes it. It starts with no holidays, dependencies, objectives or rankings. The first save creates an independent snapshot.
 3. Open **Blocked time** in Planner or Team capacity to adjust reservations.
 4. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
 5. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints and optionally paste a full Jira issue URL. The link opens Jira in a new tab. No Jira credentials are required and no issue data is synchronized.
 6. Use **Rank objectives** to build a team proposal, then **Apply to plan** to use it. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
+
+### Calendar dates and sprint count
+
+New plans use the first and last days of the selected calendar quarter. **Automatic from dates** counts both dates and divides the number of calendar days by 14. Partial sprints count toward capacity. For example, 13 weeks gives 6.5 sprints. A 92-day quarter displays 6.57 sprints, and the planner uses all 92 days when calculating capacity. Enter holiday weeks per person, including any public holidays you want to deduct.
+
+In **Team capacity**, click the sprint count under **Quarter length** to edit the dates, select **Manual override** to enter a sprint count with up to two decimals, or choose **Reset to calendar quarter**. The preview shows the impact on team capacity and the budget for objectives. Changes apply only to the selected quarter. Plans saved before date support keep their existing sprint count until you switch to automatic calculation.
 
 ### Rank objectives together
 
@@ -71,7 +77,7 @@ The same schema and queries run on both drivers. Switching the URL selects a sep
 
 This proof of concept is for a trusted group. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned, HTTP-only, SameSite=Lax cookie for one year and records the last editor per team. Signing out clears that cookie. For production, replace the `Identity` adapter in `identity.go` with verified SSO, protect read routes, and add team-level authorization.
 
-The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Individual rankings and estimate submissions from the size dialog merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
+The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
 ## Tests
 

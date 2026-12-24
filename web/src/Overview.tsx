@@ -1,7 +1,7 @@
 import { ArrowDownCircle, ChevronRight, CircleHelp, Info, SlidersHorizontal } from 'lucide-react'
 import type { Plan, Summary } from './planning'
 import { Avatar } from './ui'
-import { sprints } from './planning'
+import { sprints, displayAmount } from './planning'
 
 function Meter({ stats: s }: { stats: Summary }) {
   const max = Math.max(s.total, s.used)
@@ -55,7 +55,8 @@ export function Overview({
         </div>
         <div className="spread row meter-title">
           <span>
-            <b>{s.used}</b> <span className="slash">/</span> <strong>{s.total}</strong> sprints
+            <b>{displayAmount(s.used)}</b> <span className="slash">/</span>{' '}
+            <strong>{displayAmount(s.total)}</strong> sprints
           </span>
           <span className={s.remaining < 0 ? 'negative' : ''}>
             {s.remaining < 0 ? sprints(-s.remaining) + ' over' : s.percent + '% allocated'}
@@ -65,20 +66,22 @@ export function Overview({
         <div className="legend">
           <span>
             <i className="meter-planned" />
-            Objectives <strong>{s.planned}</strong>
+            Objectives <strong>{displayAmount(s.planned)}</strong>
           </span>
           <span>
             <i className="meter-reserved" />
-            Dependencies <strong>{s.reserved}</strong>
+            Dependencies <strong>{displayAmount(s.reserved)}</strong>
           </span>
           <span>
             <i className="meter-blocked" />
-            Blocked time <strong>{s.blocked}</strong>
+            Blocked time <strong>{displayAmount(s.blocked)}</strong>
           </span>
           <span>
             <i />
             {s.remaining < 0 ? 'Over capacity' : 'Available'}{' '}
-            <strong className={s.remaining < 0 ? 'negative' : ''}>{Math.abs(s.remaining)}</strong>
+            <strong className={s.remaining < 0 ? 'negative' : ''}>
+              {displayAmount(Math.abs(s.remaining))}
+            </strong>
           </span>
         </div>
       </article>

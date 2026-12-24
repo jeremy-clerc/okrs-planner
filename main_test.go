@@ -136,7 +136,7 @@ func TestValidatePlan(t *testing.T) {
 		"negative capacity":   func(p *Plan) { p.Members[0].Capacity = -0.1 },
 		"excess capacity":     func(p *Plan) { p.Members[0].Capacity = 1.1 },
 		"too much precision":  func(p *Plan) { p.Members[0].Capacity = 0.105 },
-		"excess holidays":     func(p *Plan) { p.Members[0].Holidays = 12.1 },
+		"excess holidays":     func(p *Plan) { p.Members[0].Holidays = 13.15 },
 		"zero size":           func(p *Plan) { p.Objectives[0].Size = 0 },
 		"non-web link":        func(p *Plan) { p.Objectives[0].Jira = "javascript:alert(1)" },
 		"duplicate id":        func(p *Plan) { p.Objectives[1].ID = p.Objectives[0].ID },

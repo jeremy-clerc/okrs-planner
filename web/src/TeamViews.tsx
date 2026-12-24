@@ -4,6 +4,9 @@ import { SizeButton } from './Sizing'
 import { Avatar, Menu } from './ui'
 import {
   availableFor,
+  periodDays,
+  weekLabel,
+  displayAmount,
   sprints,
   type Member,
   type Dependency,
@@ -58,15 +61,33 @@ export function CapacityView({
   settings,
   editBlocks,
 }: Props<Member> & { settings: () => void; editBlocks: () => void }) {
+  const auto = plan.period && !plan.period.manual
+  const formatDate = (date: string) =>
+    new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
   return (
     <>
       <section className="panel details">
         <div>
-          <h2>Quarter length</h2>
+          <h2>
+            Quarter length <span className="mode-label">{auto ? 'Auto' : 'Manual'}</span>
+          </h2>
           <button className="setting" onClick={settings}>
             {sprints(plan.sprints)} <Pencil size={16} />
           </button>
-          <p>{plan.sprints * 2} weeks in total</p>
+          <p>
+            {plan.period && (
+              <>
+                {formatDate(plan.period.start)} – {formatDate(plan.period.end)} ·{' '}
+              </>
+            )}
+            {auto && plan.period
+              ? weekLabel(periodDays(plan.period))
+              : displayAmount(plan.sprints * 2) + ' weeks planned'}
+          </p>
         </div>
         <div>
           <h2>Team members</h2>
@@ -116,8 +137,8 @@ export function CapacityView({
         )}
       </section>
       <p className="explanation">
-        Each person contributes their capacity × ({plan.sprints} sprints − holiday weeks ÷ 2). Changes
-        apply to the selected quarter.
+        Each person contributes their capacity × ({displayAmount(plan.sprints)} sprints − holiday weeks ÷
+        2). Changes apply to the selected quarter.
       </p>
     </>
   )

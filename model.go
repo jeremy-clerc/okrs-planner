@@ -81,7 +81,8 @@ func validLink(link string) bool {
 }
 
 func (p Plan) validate() error {
-	if err := p.validateLength(); err != nil {
+	weeks, err := p.validatedWeeks()
+	if err != nil {
 		return err
 	}
 	if p.Members == nil || p.Objectives == nil || p.Dependencies == nil {
@@ -110,7 +111,7 @@ func (p Plan) validate() error {
 		}
 	}
 	for _, m := range p.Members {
-		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, 2*p.Sprints) {
+		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, weeks) {
 			return errors.New("Check member names, capacity (0–1) and holiday weeks within the quarter.")
 		}
 	}
@@ -130,10 +131,10 @@ func (p Plan) validate() error {
 func sampleTeam(now time.Time) Team {
 	key := fmt.Sprintf("%d-Q%d", now.Year(), (now.Month()-1)/3+1)
 	period := calendarPeriod(now)
-	count, _ := period.duration()
+	days, _ := period.days()
 	return Team{ID: "platform", Name: "Platform Team", Revision: 1, UpdatedBy: "Sample data", Plans: map[string]Plan{
 		key: {
-			Period: period, Sprints: count,
+			Period: period, Sprints: automaticSprints(days),
 			Blocks: []TimeBlock{{"Interrupt / MRO", "people", 1}, {"Fun / Innovation", "percent", 10}},
 			Members: []Member{
 				{"m1", "Maya Chen", 1, 1}, {"m2", "Alex Rivera", 1, 0}, {"m3", "Sam Lee", 1, 2},

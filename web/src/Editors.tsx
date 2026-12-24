@@ -239,7 +239,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
                   type="number"
                   step=".01"
                   min={0}
-                  max={holidayLimit(plan.sprints)}
+                  max={holidayLimit(plan.sprints, plan.period)}
                   defaultValue={m?.holidays ?? 0}
                   required
                 />

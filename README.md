@@ -27,7 +27,7 @@ For frontend development, keep the Go server on port 3000 and run `npm run dev -
 
 ### Calendar dates and sprint count
 
-New plans use the first and last days of the selected calendar quarter. **Automatic from dates** counts both dates and divides the number of calendar days by 14. Partial sprints count toward capacity. For example, 13 weeks gives 6.5 sprints. A 92-day quarter displays 6.57 sprints, and the planner uses all 92 days when calculating capacity. Enter holiday weeks per person, including any public holidays you want to deduct.
+New plans use the first and last days of the selected calendar quarter. **Automatic from dates** includes both dates and rounds the duration down to the nearest half sprint. Each complete week counts as 0.5 sprint. A 90-day quarter gives 6 sprints, and 91 or 92 days give 6.5. The same rule applies to previously saved automatic plans. Enter holiday weeks per person, including any public holidays you want to deduct.
 
 In **Team capacity**, click the sprint count under **Quarter length** to edit the dates, select **Manual override** to enter a sprint count with up to two decimals, or choose **Reset to calendar quarter**. The preview shows the impact on team capacity and the budget for objectives. Changes apply only to the selected quarter. Plans saved before date support keep their existing sprint count until you switch to automatic calculation.
 
@@ -53,7 +53,7 @@ The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. 
 
 ### How the cutoff works
 
-One sprint is two weeks. Each person's contribution is `capacity × (sprints − holiday weeks / 2)`. For example, with six sprints and two holiday weeks, someone at 0.6 capacity contributes three person-sprints. The team's capacity is the sum of all contributions. Capacity, holiday weeks and estimates accept up to two decimal places. Allocation uses integer units internally.
+One sprint is two weeks. Each person's contribution is `capacity × (sprints − holiday weeks / 2)`. For example, with six sprints and two holiday weeks, someone at 0.6 capacity contributes three person-sprints. Holidays may cover the entire calendar period, and each person's contribution bottoms out at zero. The team's capacity is the sum of all contributions. Capacity, holiday weeks and estimates accept up to two decimal places. Allocation uses integer units internally.
 
 The planner deducts blocked time and accepted dependencies before taking whole objectives in priority order. The first objective that would exceed the balance and everything below it are marked **Below the line**. In a six-sprint example with 30 available person-sprints, Interrupt / MRO reserves 6, innovation reserves 3 and accepted requests reserve 5. The remaining 16 can fund objectives.
 

@@ -487,7 +487,7 @@ function App() {
             <h3>Set team capacity</h3>
             <p>
               A sprint is two weeks. Each member contributes their capacity fraction × (quarter sprints −
-              holiday weeks ÷ 2). New quarters use the calendar dates, including partial sprints. Open
+              holiday weeks ÷ 2). Automatic sprint counts round down to the nearest half sprint. Open
               Quarter length to change dates or override the count. The nearest prior roster, or first
               available roster, is copied with holidays reset to zero.
             </p>

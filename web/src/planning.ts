@@ -68,6 +68,9 @@ export function calendarPeriod(quarter: string): Period {
 export function periodDays({ start, end }: Period) {
   return 1 + (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000
 }
+// Every complete week counts as half a sprint.
+export const automaticSprints = (days: number) => Math.floor(days / 7) / 2
+
 export function weekLabel(days: number) {
   const weeks = Math.floor(days / 7)
   const extra = days % 7
@@ -79,7 +82,10 @@ export function weekLabel(days: number) {
     .join(' ')
 }
 export const displayAmount = (amount: number) => Number(amount.toFixed(2))
-export const holidayLimit = (sprintCount: number) => Math.floor(sprintCount * 200 + 1e-9) / 100
+export function holidayLimit(sprintCount: number, period?: Period) {
+  const weeks = period && !period.manual ? periodDays(period) / 7 : sprintCount * 2
+  return Math.floor(weeks * 100 + 1e-9) / 100
+}
 
 export function planFor(team: Team, quarter: string): Plan {
   if (team.plans[quarter]) return team.plans[quarter]
@@ -88,7 +94,7 @@ export function planFor(team: Team, quarter: string): Plan {
   const period = calendarPeriod(quarter)
   return {
     period,
-    sprints: periodDays(period) / 14,
+    sprints: automaticSprints(periodDays(period)),
     blocks: defaultBlocks(),
     members: previous?.members.map((m) => ({ ...m, holidays: 0 })) ?? [],
     objectives: [],
@@ -103,7 +109,7 @@ const scale = 14 * 100 ** 4
 const ticks = (size: number) => Math.round(size * scale)
 const memberTicks = (member: Member, sprints: number) =>
   Math.round(member.capacity * 100) *
-  (Math.round(sprints * 1400) - 7 * Math.round(member.holidays * 100)) *
+  Math.max(0, Math.round(sprints * 1400) - 7 * Math.round(member.holidays * 100)) *
   10000
 export const availableFor = (member: Member, sprints: number) => memberTicks(member, sprints) / scale
 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"math"
 	"time"
 )
 
@@ -20,7 +19,7 @@ func calendarPeriod(now time.Time) *Period {
 	return &Period{Start: start.Format(time.DateOnly), End: start.AddDate(0, 3, -1).Format(time.DateOnly)}
 }
 
-func (period *Period) duration() (float64, error) {
+func (period *Period) days() (int, error) {
 	start, e1 := time.Parse(time.DateOnly, period.Start)
 	end, e2 := time.Parse(time.DateOnly, period.End)
 	if e1 != nil || e2 != nil || end.Before(start) {
@@ -30,24 +29,31 @@ func (period *Period) duration() (float64, error) {
 	if days > 52*14 {
 		return 0, errors.New("Choose a planning period of up to 52 sprints.")
 	}
-	return float64(days) / 14, nil
+	return days, nil
 }
 
-func (p Plan) validateLength() error {
+// Each complete week contributes half a sprint. Ignore any leftover days.
+func automaticSprints(days int) float64 {
+	return float64(days/7) / 2
+}
+
+// Holidays can cover the entire calendar range, including the last partial
+// week. Preserve those entries even when the sprint count rounds down.
+func (p Plan) validatedWeeks() (float64, error) {
 	if p.Period != nil {
-		derived, err := p.Period.duration()
+		days, err := p.Period.days()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if !p.Period.Manual {
-			if math.Abs(p.Sprints-derived) > 1e-9 {
-				return errors.New("The sprint count must match the selected dates.")
+			if p.Sprints != automaticSprints(days) {
+				return 0, errors.New("The sprint count must match the selected dates rounded down to a half sprint.")
 			}
-			return nil
+			return float64(days) / 7, nil
 		}
 	}
 	if !validNumber(p.Sprints, 0.01, 52) {
-		return errors.New("Enter a positive sprint count up to 52 with at most two decimal places.")
+		return 0, errors.New("Enter a positive sprint count up to 52 with at most two decimal places.")
 	}
-	return nil
+	return p.Sprints * 2, nil
 }

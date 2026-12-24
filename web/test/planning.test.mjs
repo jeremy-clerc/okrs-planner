@@ -2,8 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   availableFor,
+  automaticSprints,
   currentQuarter,
   calendarPeriod,
+  holidayLimit,
   periodDays,
   weekLabel,
   planFor,
@@ -75,7 +77,7 @@ test('quarters inherit the roster and calculate their own sprint count without r
   assert.deepEqual(next, {
     members: base.members.map((m) => ({ ...m, holidays: 0 })),
     period: { start: '2027-01-01', end: '2027-03-31', manual: false },
-    sprints: 90 / 14,
+    sprints: 6,
     blocks: defaultBlocks(),
     dependencies: [],
     objectives: [],
@@ -158,25 +160,26 @@ test('team proposal forecasts the same cutoff as applying the order', () => {
   assert.equal(plan.objectives[0].id, 'large')
 })
 
-test('calendar periods are inclusive, account for leap years and include partial sprints', () => {
-  for (const [quarter, days] of [
-    ['2027-Q1', 90],
-    ['2028-Q1', 91],
-    ['2027-Q2', 91],
-    ['2027-Q3', 92],
-    ['2027-Q4', 92],
+test('inclusive calendar periods round down to half sprints, including leap years', () => {
+  for (const [quarter, days, expected] of [
+    ['2027-Q1', 90, 6],
+    ['2028-Q1', 91, 6.5],
+    ['2027-Q2', 91, 6.5],
+    ['2027-Q3', 92, 6.5],
+    ['2027-Q4', 92, 6.5],
   ]) {
     const period = calendarPeriod(quarter)
     assert.equal(periodDays(period), days)
-    assert.equal(planFor({ plans: {} }, quarter).sprints, days / 14)
+    assert.equal(planFor({ plans: {} }, quarter).sprints, expected)
   }
+  assert.deepEqual([6, 7, 13, 14, 15, 20, 21].map(automaticSprints), [0, 0.5, 0.5, 1, 1, 1, 1.5])
   assert.equal(weekLabel(91), '13 weeks')
   assert.equal(weekLabel(92), '13 weeks 1 day')
   assert.equal(periodDays({ start: '2027-03-10', end: '2027-03-23' }), 14)
 })
-test('capacity retains partial days until display and prorates holidays before blocked time', () => {
+test('rounded sprint count drives holiday-adjusted capacity, blocked time and the cutoff', () => {
   const plan = {
-    ...planFor({ plans: {} }, '2027-Q2'),
+    ...planFor({ plans: {} }, '2027-Q3'),
     members: [
       { capacity: 1, holidays: 0 },
       { capacity: 0.5, holidays: 1 },
@@ -186,13 +189,17 @@ test('capacity retains partial days until display and prorates holidays before b
   assert.equal(stats.total, 9.5)
   assert.equal(stats.blocked, 7.45)
   assert.equal(stats.objectiveBudget, 2.05)
-  const exact = {
-    ...plan,
-    sprints: 92 / 14,
+  const shorter = {
+    ...planFor({ plans: {} }, '2027-Q1'),
     members: [{ capacity: 1, holidays: 0 }],
-    blocks: [{ unit: 'people', amount: 1 }],
+    blocks: [],
+    objectives: [{ size: 6.01 }],
   }
-  assert.equal(summarize(exact).remaining, 0)
-  const close = { ...exact, sprints: 90 / 14, blocks: [], objectives: [{ size: 6.43 }] }
-  assert.equal(summarize(close).count, 0)
+  assert.equal(summarize(shorter).count, 0)
+  assert.equal(
+    summarize({ ...shorter, sprints: 6.37, period: { ...shorter.period, manual: true } }).count,
+    1,
+  )
+  assert.equal(holidayLimit(shorter.sprints, shorter.period), 12.85)
+  assert.equal(availableFor({ capacity: 1, holidays: 12.5 }, shorter.sprints), 0)
 })

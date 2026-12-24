@@ -80,10 +80,24 @@ func loadTeam(ctx context.Context, db *sql.DB, id string) (Team, error) {
 	t := Team{ID: id}
 	var plans string
 	err := db.QueryRowContext(ctx, `SELECT name,revision,updated_by,plans FROM teams WHERE id=$1`, id).Scan(&t.Name, &t.Revision, &t.UpdatedBy, &plans)
-	if err == nil {
-		err = json.Unmarshal([]byte(plans), &t.Plans)
+	if err != nil {
+		return t, err
 	}
-	return t, err
+	if err := json.Unmarshal([]byte(plans), &t.Plans); err != nil {
+		return t, err
+	}
+	// Older automatic plans stored exact days / 14. Dates remain authoritative.
+	for quarter, plan := range t.Plans {
+		if plan.Period != nil && !plan.Period.Manual {
+			days, err := plan.Period.days()
+			if err != nil {
+				return t, err
+			}
+			plan.Sprints = automaticSprints(days)
+			t.Plans[quarter] = plan
+		}
+	}
+	return t, nil
 }
 
 func createTeam(ctx context.Context, db *sql.DB, name, user string) (Team, error) {

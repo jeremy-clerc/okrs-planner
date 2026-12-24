@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import {
+  automaticSprints,
   calendarPeriod,
   displayAmount,
+  holidayLimit,
   periodDays,
   quarterLabel,
   sprints,
@@ -24,15 +26,16 @@ export function PeriodEditor({ plan, quarter, save, busy, error, onClose }: Prop
   const [period, setPeriod] = useState(plan.period ?? { ...defaults, manual: true })
   const [count, setCount] = useState(String(displayAmount(plan.sprints)))
   const days = periodDays(period)
-  const duration = days / 14
+  const duration = automaticSprints(days)
   const selected = period.manual ? Number(count) : duration
-  const conflict = plan.members.find((m) => m.holidays > 2 * selected)
+  const maxHolidays = holidayLimit(selected, period)
+  const conflict = plan.members.find((m) => m.holidays > maxHolidays)
   const issue =
     !Number.isFinite(days) || days < 1
       ? 'The end date must be on or after the start date.'
       : days > 728
         ? 'Choose a period up to 52 sprints long.'
-        : !selected || selected < 0.01 || selected > 52
+        : period.manual && (!selected || selected < 0.01 || selected > 52)
           ? 'Choose a sprint count between 0.01 and 52.'
           : conflict
             ? conflict.name +
@@ -78,7 +81,7 @@ export function PeriodEditor({ plan, quarter, save, busy, error, onClose }: Prop
             className="text-button"
             onClick={() => {
               setPeriod(defaults)
-              setCount(String(displayAmount(periodDays(defaults) / 14)))
+              setCount(String(automaticSprints(periodDays(defaults))))
             }}
           >
             Reset to calendar quarter
@@ -132,7 +135,7 @@ export function PeriodEditor({ plan, quarter, save, busy, error, onClose }: Prop
         <p>
           {period.manual
             ? 'The override sets the sprint count for capacity and blocked time. Switch back to automatic to follow the dates.'
-            : 'A sprint is 14 days. Capacity includes partial sprints and uses the full duration before rounding for display.'}
+            : 'A sprint is two weeks. We round down to the nearest half sprint, counting only complete weeks.'}
         </p>
       </Form>
     </Dialog>

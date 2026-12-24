@@ -1,14 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Clock3, Pencil, Plus, Trash2 } from 'lucide-react'
-import {
-  blockCost,
-  defaultBlocks,
-  sprints,
-  summarize,
-  type Plan,
-  type Summary,
-  type TimeBlock,
-} from './planning'
+import { defaultBlocks, sprints, summarize, type Plan, type Summary, type TimeBlock } from './planning'
 import { Dialog, Form, type Close } from './ui'
 
 function allocation(block: TimeBlock) {
@@ -33,7 +25,7 @@ export function BlockedTime({ plan, stats, edit }: { plan: Plan; stats: Summary;
       <div className="blocked-topics">
         {plan.blocks?.length ? (
           plan.blocks.map((block, i) => (
-            <span key={i} title={sprints(blockCost(block, stats.total, plan.sprints))}>
+            <span key={i} title={sprints(stats.blockCosts[i])}>
               {block.name} <strong>{allocation(block)}</strong>
             </span>
           ))
@@ -65,7 +57,8 @@ export function BlockedTimeDialog({ plan, save, busy, error, onClose }: Props) {
         {error}
         <p>
           One full-time person reserves {sprints(plan.sprints)}. Each percentage uses the full{' '}
-          {sprints(stats.total)} of team capacity after holidays.
+          {sprints(stats.total)} of team capacity after holidays. Each category rounds to the nearest
+          0.01 sprint before we add the costs.
         </p>
         <div className="block-editor">
           {rows.map((row, i) => (
@@ -115,9 +108,7 @@ export function BlockedTimeDialog({ plan, save, busy, error, onClose }: Props) {
               >
                 <Trash2 size={16} />
               </button>
-              <span className="block-cost">
-                {sprints(blockCost(blocks[i], stats.total, plan.sprints))}
-              </span>
+              <span className="block-cost">{sprints(stats.blockCosts[i])}</span>
             </div>
           ))}
           <div className="row spread block-commands">

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   availableFor,
   automaticSprints,
+  blockCost,
   currentQuarter,
   calendarPeriod,
   holidayLimit,
@@ -38,6 +39,7 @@ test('accepted work comes first and the first oversized objective sets the cutof
   assert.deepEqual(summarize(base), {
     total: 7.75,
     blocked: 0,
+    blockCosts: [],
     objectiveBudget: 6.75,
     reserved: 1,
     planned: 4,
@@ -123,9 +125,9 @@ test('partial ballots score the same first place and ties retain manual order', 
 test('fixed MRO and innovation use separate bases before dependency and objective allocation', () => {
   const plan = { ...base, blocks: defaultBlocks() }
   const stats = summarize(plan)
-  assert.equal(stats.blocked, 6.775)
+  assert.equal(stats.blocked, 6.78)
   assert.equal(stats.reserved, 1)
-  assert.equal(stats.remaining, -0.025)
+  assert.equal(stats.remaining, -0.03)
   assert.equal(stats.objectiveBudget, 0)
   assert.equal(stats.count, 0)
   const bigger = {
@@ -142,6 +144,50 @@ test('fixed MRO and innovation use separate bases before dependency and objectiv
   ]
   assert.equal(summarize({ ...bigger, blocks: custom }).objectiveBudget, 16.5)
   assert.equal(summarize({ ...bigger, blocks: [] }).blocked, 0)
+})
+
+test('each 10% reservation on 24.95 sprints costs 2.50 before totals and the cutoff', () => {
+  const plan = {
+    sprints: 6,
+    members: [
+      { capacity: 1, holidays: 1 },
+      { capacity: 1, holidays: 1 },
+      { capacity: 1, holidays: 2 },
+      { capacity: 0.9, holidays: 1 },
+      { capacity: 0.8, holidays: 2 },
+    ],
+    blocks: [
+      { name: 'Interrupt / MRO', unit: 'percent', amount: 10 },
+      { name: 'Fun / Innovation', unit: 'percent', amount: 10 },
+    ],
+    dependencies: [],
+    objectives: [],
+  }
+  const stats = summarize(plan)
+  assert.equal(stats.total, 24.95)
+  assert.equal(stats.blocked, 5)
+  assert.deepEqual(stats.blockCosts, [2.5, 2.5])
+  assert.equal(stats.remaining, 19.95)
+  const planned = {
+    ...plan,
+    dependencies: [{ size: 2, status: 'accepted' }],
+    objectives: [{ size: 4 }, { size: 13.95 }, { size: 0.01 }],
+  }
+  const exact = summarize(planned)
+  assert.equal(exact.objectiveBudget, 17.95)
+  assert.equal(exact.count, 2)
+  assert.equal(exact.remaining, 0)
+  const first = summarize({ ...planned, objectives: [{ size: 4 }] })
+  assert.equal(first.used, 11)
+  assert.equal(first.remaining, 13.95)
+})
+
+test('round block costs to hundredths, with half ties up and no rounding to whole sprints', () => {
+  const percent = { unit: 'percent', amount: 10 }
+  assert.equal(blockCost(percent, 24.94, 6), 2.49)
+  assert.equal(blockCost(percent, 10.05, 6), 1.01)
+  assert.equal(blockCost({ unit: 'people', amount: 0.25 }, 20, 6.5), 1.63)
+  assert.equal(blockCost({ unit: 'sprints', amount: 4.99 }, 20, 6), 4.99)
 })
 
 test('team proposal forecasts the same cutoff as applying the order', () => {

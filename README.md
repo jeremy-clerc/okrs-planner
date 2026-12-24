@@ -78,6 +78,8 @@ Each person's first pick earns one point per objective in the pool, then one les
 
 New quarters reserve one full-time person for **Interrupt / MRO** and 10% of team capacity for **Fun / Innovation**. A full-time person costs one person-sprint per sprint in the quarter. Percentages all use the same total after holidays, before other time blocks and dependencies. You can add categories, use fractional people, reserve a fixed number of sprints, set an amount to zero or remove a category.
 
+Each category is rounded to the nearest 0.01 sprint, with ties rounded up, before the planner adds the costs. For a team with 24.95 sprints, two 10% categories each cost 2.50 sprints. Together they reserve 5 sprints and leave 19.95 before dependencies. The planner, the objective cutoff and the CSV export all use those same amounts.
+
 The planner shows blocked time separately and flags a shortfall if it and accepted work exceed capacity. Quarters saved before this feature keep their existing allocations. Choose **Edit** beside **Blocked time**, then **Restore defaults** and save to add the two standard categories to an existing quarter.
 
 ### Estimate together

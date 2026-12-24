@@ -103,7 +103,7 @@ export function planFor(team: Team, quarter: string): Plan {
   }
 }
 
-// Keep whole days and decimal inputs exact until presentation. One day is
+// Keep member capacity and percentage calculations exact. One day is
 // 100^4 units for hundredth-week holidays, hundredth-person allocations and
 // hundredth-of-a-percent blocks. One sprint is exactly fourteen days.
 const scale = 14 * 100 ** 4
@@ -120,15 +120,15 @@ function blockTicks(block: TimeBlock, totalTicks: number, sprintCount: number) {
   return ticks(block.amount)
 }
 export function blockCost(block: TimeBlock, total: number, sprintCount: number) {
-  return blockTicks(block, ticks(total), sprintCount) / scale
+  // Round each reservation once, while still in integer units, so ties round up.
+  const cost = blockTicks(block, ticks(total), sprintCount)
+  return Math.round(cost / (scale / 100)) / 100
 }
 
 export function summarize(plan: Plan) {
   const total = plan.members.reduce((sum, m) => sum + memberTicks(m, plan.sprints), 0)
-  const blocked = (plan.blocks ?? []).reduce(
-    (sum, block) => sum + blockTicks(block, total, plan.sprints),
-    0,
-  )
+  const blockCosts = (plan.blocks ?? []).map((block) => blockCost(block, total / scale, plan.sprints))
+  const blocked = blockCosts.reduce((sum, cost) => sum + ticks(cost), 0)
   const reserved = plan.dependencies.reduce(
     (sum, d) => sum + (d.status === 'accepted' ? ticks(d.size) : 0),
     0,
@@ -144,6 +144,7 @@ export function summarize(plan: Plan) {
   const backlog = plan.objectives.slice(count).reduce((sum, o) => sum + ticks(o.size), 0)
   return {
     total: total / scale,
+    blockCosts,
     blocked: blocked / scale,
     objectiveBudget: Math.max(0, budget) / scale,
     reserved: reserved / scale,
@@ -232,12 +233,7 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
     ]),
     [],
     ['Blocked time', 'Amount', 'Unit', 'Cost (sprints)'],
-    ...(plan.blocks ?? []).map((b) => [
-      b.name,
-      b.amount,
-      b.unit,
-      blockCost(b, stats.total, plan.sprints),
-    ]),
+    ...(plan.blocks ?? []).map((b, i) => [b.name, b.amount, b.unit, stats.blockCosts[i]]),
     [],
     ['Member', 'Capacity', 'Holiday weeks', 'Available sprints'],
     ...plan.members.map((m) => [m.name, m.capacity, m.holidays, availableFor(m, plan.sprints)]),

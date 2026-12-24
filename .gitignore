@@ -32,3 +32,11 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local app builds and SQLite databases
+/okrs-planner
+/data/
+*.db
+*.db-*
+/web/node_modules/
+/web/dist/

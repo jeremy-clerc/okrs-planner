@@ -1,0 +1,515 @@
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  CircleHelp,
+  ChevronDown,
+  Download,
+  GitPullRequest,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  UserRound,
+  UsersRound,
+  X,
+} from 'lucide-react'
+import '@fontsource-variable/inter'
+import './styles.css'
+import { api, APIError } from './api'
+import {
+  currentQuarter,
+  exportCSV,
+  planFor,
+  summarize,
+  type Plan,
+  type Team,
+  type TeamRef,
+} from './planning'
+import { Avatar, Dialog, Form, Menu, Teams, QuarterPicker, field } from './ui'
+import { EditorDialog, type Editor } from './Editors'
+import { Overview } from './Overview'
+import { Objectives } from './Objectives'
+import { CapacityView, DependenciesView } from './TeamViews'
+
+const tabs = [
+  {
+    id: 'planner',
+    name: 'Planner',
+    title: 'Quarterly plan',
+    icon: LayoutDashboard,
+    action: 'Add objective',
+    kind: 'objective',
+  },
+  {
+    id: 'capacity',
+    name: 'Team capacity',
+    title: 'Team capacity',
+    icon: UsersRound,
+    action: 'Add member',
+    kind: 'member',
+  },
+  {
+    id: 'dependencies',
+    name: 'Dependencies',
+    title: 'Dependencies',
+    icon: GitPullRequest,
+    action: 'Add dependency',
+    kind: 'dependency',
+  },
+] as const
+
+type Tab = (typeof tabs)[number]
+type Operation = () => Promise<Team>
+type Popup = Editor | { kind: 'newTeam' } | { kind: 'rename' } | { kind: 'help' }
+
+function App() {
+  const [team, setTeam] = useState<Team>()
+  const [teams, setTeams] = useState<TeamRef[]>([])
+  const [username, setUsername] = useState('')
+  const [tab, setTab] = useState<Tab>(tabs[0])
+  const [quarter, setQuarter] = useState(() => localStorage.getItem('quarter') || currentQuarter())
+  const [ready, setReady] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [modal, setModal] = useState<Popup>()
+  const [profile, setProfile] = useState(false)
+  const pending = useRef<Operation | null>(null)
+  const sequence = useRef(0)
+
+  function setCurrent(next: Team) {
+    localStorage.setItem('team', next.id)
+    setTeam(next)
+    setTeams((list) =>
+      [
+        ...list.filter((t) => t.id !== next.id),
+        { id: next.id, name: next.name, revision: next.revision },
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+    )
+  }
+
+  function report(e: unknown) {
+    setError(e instanceof Error ? e.message : 'Something went wrong. Please retry.')
+  }
+
+  async function load(id?: string, background = false) {
+    const seq = ++sequence.current
+    if (!background) {
+      setBusy(true)
+      setError('')
+    }
+    try {
+      const data = await api.list()
+      const key = id ?? team?.id ?? localStorage.getItem('team')
+      const next = data.teams.find((t) => t.id === key) ?? data.teams[0]
+      const full =
+        next && (next.id !== team?.id || next.revision !== team.revision) ? await api.get(next.id) : team
+      if (seq !== sequence.current) return
+      setUsername(data.username)
+      setTeams(data.teams)
+      if (full) setCurrent(full)
+      setReady(true)
+    } catch (e) {
+      if (seq === sequence.current) report(e)
+    } finally {
+      if (seq === sequence.current) setBusy(false)
+    }
+  }
+  useEffect(() => {
+    void load()
+  }, [])
+  // Do not change the snapshot underneath an open form or a pending save.
+  useEffect(() => {
+    if (!ready || busy || modal || profile) return
+    function refresh() {
+      if (!document.hidden) void load(undefined, true)
+    }
+    const timer = setInterval(refresh, 15000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [ready, busy, modal, profile, team])
+
+  function show(dialog: Popup) {
+    sequence.current++
+    setError('')
+    setModal(dialog)
+  }
+  function close() {
+    if (!busy) {
+      setModal(undefined)
+      setError('')
+    }
+  }
+  function changeQuarter(q: string) {
+    localStorage.setItem('quarter', q)
+    setQuarter(q)
+  }
+  function switchTab(t: Tab) {
+    setTab(t)
+    setError('')
+  }
+
+  async function persist(operation: Operation) {
+    if (busy) return
+    if (!username) {
+      pending.current = operation
+      setProfile(true)
+      return
+    }
+    await run(operation)
+  }
+
+  async function run(operation?: Operation, newName?: string) {
+    sequence.current++
+    setBusy(true)
+    setError('')
+    try {
+      if (newName !== undefined) {
+        const result = await api.identify(newName)
+        setUsername(result.username)
+        setProfile(false)
+        pending.current = null
+      }
+      if (operation) {
+        const next = await operation()
+        if (next.id !== team?.id) setTab(tabs[0])
+        setCurrent(next)
+        setModal(undefined)
+      }
+    } catch (e) {
+      if (e instanceof APIError && e.status === 409 && team) {
+        setModal(undefined)
+        await load(team.id)
+      }
+      if (e instanceof APIError && e.status === 401 && operation) {
+        pending.current = operation
+        setUsername('')
+        setProfile(true)
+      }
+      report(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const alert = error && (
+    <div role="alert" className="alert">
+      {error}
+      <button className="icon-button" aria-label="Dismiss" onClick={() => setError('')}>
+        <X size={15} />
+      </button>
+    </div>
+  )
+  if (!ready)
+    return (
+      <main className="loading">
+        {error ? (
+          <>
+            {alert}
+            <button className="button" onClick={() => load()}>
+              Retry
+            </button>
+          </>
+        ) : (
+          'Loading your plan…'
+        )}
+      </main>
+    )
+  const profileDialog = profile && (
+    <Dialog
+      title={username ? 'Change username' : 'Choose a username'}
+      onClose={() => {
+        if (!busy) {
+          setProfile(false)
+          pending.current = null
+          setError('')
+        }
+      }}
+    >
+      <Form
+        busy={busy}
+        onClose={() => {
+          setProfile(false)
+          pending.current = null
+          setError('')
+        }}
+        onSave={(form) => run(pending.current ?? undefined, field(form, 'username'))}
+        submit={pending.current ? 'Continue and save' : 'Save username'}
+      >
+        <p>
+          Changes are shared with the team. This name is saved in a cookie on this browser and identifies
+          your edits.
+        </p>
+        <label>
+          Username
+          <input
+            name="username"
+            required
+            data-focus
+            placeholder="Your name"
+            maxLength={50}
+            pattern=".*\S.*"
+            defaultValue={username}
+          />
+        </label>
+        {alert}
+      </Form>
+    </Dialog>
+  )
+  const teamDialog = (modal?.kind === 'newTeam' || modal?.kind === 'rename') && (
+    <Dialog title={modal.kind === 'rename' ? 'Rename team' : 'Create team'} onClose={close}>
+      <Form
+        onClose={close}
+        busy={busy}
+        submit={modal.kind === 'rename' ? 'Save changes' : 'Create team'}
+        onSave={(form) => {
+          const name = field(form, 'name')
+          persist(() =>
+            modal.kind === 'rename' && team ? api.update(team, { name }) : api.create(name),
+          )
+        }}
+      >
+        <label>
+          Team name
+          <input
+            name="name"
+            required
+            data-focus
+            pattern=".*\S.*"
+            maxLength={60}
+            placeholder="e.g. Infrastructure"
+            defaultValue={modal.kind === 'rename' ? team?.name : ''}
+          />
+        </label>
+        {!profile && alert}
+      </Form>
+    </Dialog>
+  )
+  if (!team)
+    return (
+      <main className="loading">
+        <h1>OKR Planner</h1>
+        <p>Create a team to start your first quarterly plan.</p>
+        <button className="button primary" onClick={() => show({ kind: 'newTeam' })}>
+          <Plus />
+          Create team
+        </button>
+        {teamDialog}
+        {profileDialog}
+      </main>
+    )
+
+  const plan = planFor(team, quarter)
+  const stats = summarize(plan)
+  const save = (change: Partial<Plan>) =>
+    persist(() => api.update(team, { quarter, plan: { ...plan, ...change } }))
+  const add = () => show({ kind: tab.kind })
+  const pendingCount = plan.dependencies.filter((d) => d.status === 'pending').length
+  return (
+    <>
+      <div inert={busy} className="app">
+        <header className="top">
+          <div className="nav-wrap">
+            <div className="brand-group row">
+              <button className="brand" onClick={() => switchTab(tabs[0])}>
+                <img src="/mark.svg" alt="" width="34" height="34" />
+                OKR Planner
+              </button>
+              <div className="separator" />
+              <Teams
+                current={team}
+                teams={teams}
+                onChange={(id) => load(id)}
+                onCreate={() => show({ kind: 'newTeam' })}
+                onRename={() => show({ kind: 'rename' })}
+              />
+            </div>
+            <nav>
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  aria-current={tab === t ? 'page' : undefined}
+                  onClick={() => switchTab(t)}
+                >
+                  <t.icon size={17} />
+                  {t.name}
+                  {t.id === 'dependencies' && pendingCount > 0 && (
+                    <span className="pending-count" title={pendingCount + ' pending'}>
+                      {pendingCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
+            <div className="account row">
+              <button
+                aria-label="Planning guide"
+                className="icon-button"
+                onClick={() => show({ kind: 'help' })}
+              >
+                <CircleHelp size={20} />
+              </button>
+              <div className="separator" />
+              <Menu
+                label="User menu"
+                buttonClass="profile"
+                trigger={
+                  <>
+                    {username ? (
+                      <Avatar name={username} />
+                    ) : (
+                      <span className="avatar guest">
+                        <UserRound size={18} />
+                      </span>
+                    )}
+                    <ChevronDown size={14} />
+                  </>
+                }
+              >
+                {(dismiss) => (
+                  <>
+                    <div className="profile-name">{username || 'Guest'}</div>
+                    <button
+                      onClick={() => {
+                        dismiss()
+                        setProfile(true)
+                      }}
+                    >
+                      <UserRound />
+                      {username ? 'Change username' : 'Choose username'}
+                    </button>
+                    {username && (
+                      <button
+                        onClick={() => {
+                          dismiss()
+                          run(undefined, '')
+                        }}
+                      >
+                        <LogOut />
+                        Sign out
+                      </button>
+                    )}
+                  </>
+                )}
+              </Menu>
+            </div>
+          </div>
+        </header>
+        <main>
+          {error && !modal && !profile && alert}
+          <div className="page-title row spread">
+            <div className="row heading">
+              <h1>{tab.title}</h1>
+              <QuarterPicker value={quarter} change={changeQuarter} />
+            </div>
+            <div className="row page-actions">
+              {tab.id === 'planner' && (
+                <button className="button" onClick={() => exportCSV(team, quarter, plan, stats)}>
+                  <Download />
+                  Export
+                </button>
+              )}
+              <button className="button primary" onClick={add}>
+                <Plus />
+                {tab.action}
+              </button>
+            </div>
+          </div>
+          {tab.id === 'planner' ? (
+            <>
+              <Overview
+                plan={plan}
+                stats={stats}
+                capacity={() => switchTab(tabs[1])}
+                help={() => show({ kind: 'help' })}
+              />
+              <Objectives
+                key={team.id + quarter}
+                items={plan.objectives}
+                stats={stats}
+                add={add}
+                edit={(item) => show({ kind: 'objective', item })}
+                remove={(o) => show({ kind: 'delete', list: 'objectives', id: o.id, name: o.title })}
+                reorder={(objectives) => save({ objectives })}
+                busy={busy}
+              />
+            </>
+          ) : tab.id === 'capacity' ? (
+            <CapacityView
+              plan={plan}
+              stats={stats}
+              add={add}
+              edit={(item) => show({ kind: 'member', item })}
+              settings={() => show({ kind: 'length' })}
+              remove={(m) => show({ kind: 'delete', list: 'members', id: m.id, name: m.name })}
+            />
+          ) : (
+            <DependenciesView
+              plan={plan}
+              stats={stats}
+              add={add}
+              edit={(item) => show({ kind: 'dependency', item })}
+              remove={(d) => show({ kind: 'delete', list: 'dependencies', id: d.id, name: d.title })}
+              decide={(item, status) =>
+                save({
+                  dependencies: plan.dependencies.map((d) => (d.id === item.id ? { ...d, status } : d)),
+                })
+              }
+            />
+          )}
+          <div className="credit">Last edited by {team.updatedBy}</div>
+        </main>
+      </div>
+      {modal?.kind === 'help' && (
+        <Dialog title="Planning guide" onClose={close}>
+          <div className="guide">
+            <h3>Set team capacity</h3>
+            <p>
+              A sprint is two weeks. Each member contributes their capacity fraction × (quarter sprints −
+              holiday weeks ÷ 2). A new quarter starts with the nearest earlier roster, or the first
+              available roster, and no holidays.
+            </p>
+            <h3>Review dependencies</h3>
+            <p>
+              Accepted requests reserve their full size first, even if they exceed team capacity. Refused
+              and pending requests cost nothing.
+            </p>
+            <h3>Prioritize objectives</h3>
+            <p>
+              Drag the handles or edit the priority number. On the keyboard, focus a handle, press Space,
+              use the arrows and press Space again. The first objective that does not fit and everything
+              after it fall below the line.
+            </p>
+            <h3>Plan another quarter</h3>
+            <p>
+              Use the quarter picker, then Add objective to bring in work from other quarters. Each
+              quarter keeps its own estimates and priorities.
+            </p>
+            <h3>Shared workspace</h3>
+            <p>
+              Choose your username from the user menu or at your first save. Anyone with access can edit
+              every team. Jira links open in a new tab.
+            </p>
+          </div>
+        </Dialog>
+      )}
+      {teamDialog}
+      {modal && modal.kind !== 'newTeam' && modal.kind !== 'rename' && modal.kind !== 'help' && (
+        <EditorDialog
+          error={profile ? null : alert}
+          editor={modal}
+          plan={plan}
+          quarter={quarter}
+          team={team}
+          busy={busy}
+          save={save}
+          onClose={close}
+        />
+      )}
+      {profileDialog}
+    </>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

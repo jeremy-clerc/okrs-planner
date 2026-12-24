@@ -1,0 +1,130 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+// A quarter is a snapshot. Later changes to the roster, estimates and priority
+// order must not affect earlier plans. Array order is the objective priority.
+type Team struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Revision  int64           `json:"revision"`
+	UpdatedBy string          `json:"updatedBy"`
+	Plans     map[string]Plan `json:"plans"`
+}
+
+type Plan struct {
+	Sprints      int          `json:"sprints"`
+	Members      []Member     `json:"members"`
+	Objectives   []Objective  `json:"objectives"`
+	Dependencies []Dependency `json:"dependencies"`
+}
+
+type Member struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Capacity float64 `json:"capacity"`
+	Holidays float64 `json:"holidays"`
+}
+
+type Objective struct {
+	ID    string  `json:"id"`
+	Title string  `json:"title"`
+	Size  float64 `json:"size"`
+	Jira  string  `json:"jira"`
+	Icon  string  `json:"icon"`
+}
+
+type Dependency struct {
+	ID     string  `json:"id"`
+	Title  string  `json:"title"`
+	From   string  `json:"from"`
+	Size   float64 `json:"size"`
+	Status string  `json:"status"`
+}
+
+var quarterKey = regexp.MustCompile(`^(19|20|21)[0-9]{2}-Q[1-4]$`)
+var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+
+func validText(text string, max int) bool {
+	return text != "" && strings.TrimSpace(text) == text && utf8.RuneCountInString(text) <= max && strings.IndexFunc(text, unicode.IsControl) < 0
+}
+
+func validNumber(n, min, max float64) bool {
+	return n >= min && n <= max && math.Abs(math.Round(n*100)-n*100) < 1e-8
+}
+
+func validLink(link string) bool {
+	if link == "" {
+		return true
+	}
+	u, err := url.Parse(link)
+	return err == nil && validText(link, 2048) && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil
+}
+
+func (p Plan) validate() error {
+	if p.Sprints < 1 || p.Sprints > 52 || p.Members == nil || p.Objectives == nil || p.Dependencies == nil {
+		return errors.New("A plan needs a roster, objectives, dependencies and 1–52 sprints.")
+	}
+	ids := make(map[string]bool)
+	checkID := func(id string) bool {
+		if ids[id] || !identifier.MatchString(id) {
+			return false
+		}
+		ids[id] = true
+		return true
+	}
+	for _, m := range p.Members {
+		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, float64(2*p.Sprints)) {
+			return errors.New("Check member names, capacity (0–1) and holiday weeks within the quarter.")
+		}
+	}
+	for _, o := range p.Objectives {
+		if !checkID(o.ID) || !validText(o.Title, 180) || !validNumber(o.Size, 0.01, 10000) || !validLink(o.Jira) || !identifier.MatchString(o.Icon) {
+			return errors.New("Check objective titles, positive sprint sizes and Jira URLs.")
+		}
+	}
+	for _, d := range p.Dependencies {
+		if !checkID(d.ID) || !validText(d.Title, 180) || !validText(d.From, 80) || !validNumber(d.Size, 0.01, 10000) || (d.Status != "accepted" && d.Status != "pending" && d.Status != "refused") {
+			return errors.New("Check each dependency's title, requesting team, size and decision.")
+		}
+	}
+	return nil
+}
+
+func sampleTeam(now time.Time) Team {
+	key := fmt.Sprintf("%d-Q%d", now.Year(), (now.Month()-1)/3+1)
+	return Team{ID: "platform", Name: "Platform Team", Revision: 1, UpdatedBy: "Sample data", Plans: map[string]Plan{
+		key: {
+			Sprints: 6,
+			Members: []Member{
+				{"m1", "Maya Chen", 1, 1}, {"m2", "Alex Rivera", 1, 0}, {"m3", "Sam Lee", 1, 2},
+				{"m4", "Nina Patel", 1, 0}, {"m5", "Jordan Kim", 0.75, 0}, {"m6", "Theo Rossi", 0.5, 0},
+			},
+			Objectives: []Objective{
+				{"o1", "Launch self-service onboarding", 6, "https://example.atlassian.net/browse/PLAT-142", "rocket"},
+				{"o2", "Reduce API latency by 40%", 4, "https://example.atlassian.net/browse/PLAT-138", "gauge"},
+				{"o3", "Enable SSO for enterprise customers", 5, "https://example.atlassian.net/browse/PLAT-151", "shield"},
+				{"o4", "Improve analytics dashboard", 3, "https://example.atlassian.net/browse/PLAT-127", "chart"},
+				{"o5", "Automate deployment pipelines", 4, "https://example.atlassian.net/browse/PLAT-156", "workflow"},
+				{"o6", "Migrate legacy billing service", 5, "https://example.atlassian.net/browse/PLAT-162", "database"},
+				{"o7", "Build developer documentation hub", 4, "", "book"},
+				{"o8", "Add AI-powered search", 3, "https://example.atlassian.net/browse/PLAT-169", "sparkles"},
+			},
+			Dependencies: []Dependency{
+				{"d1", "Expose customer events API", "Growth", 3, "accepted"},
+				{"d2", "Support audit log export", "Security", 2, "accepted"},
+				{"d3", "Add usage metering webhooks", "Billing", 2, "pending"},
+			},
+		},
+	}}
+}

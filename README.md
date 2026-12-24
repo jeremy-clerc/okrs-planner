@@ -4,17 +4,33 @@ Plan a team's quarter by ranking objectives against available person-sprints. A 
 
 ## Run locally
 
-Use Go 1.25 or newer, a C compiler for the SQLite driver, and Node.js 24 with npm. From the repository root, run
+### Build with Nix
+
+From the repository root, run
+
+```sh
+nix-shell --run 'make build'
+ADDR=127.0.0.1:3000 ./okrs-planner
+```
+
+The pinned [shell.nix](shell.nix) supplies Go 1.26.10, Node.js 24.22.3 with npm, a C compiler for SQLite, Make, Git, SQLite tools and trusted CA certificates. The first run downloads the toolchain and dependencies. For an interactive shell, run `nix-shell`, then `make test build` to test and compile in one pass.
+
+The executable embeds the frontend. You can move it to a writable directory and run it without a frontend build or a source checkout. The default database path is relative to the **working directory**. Start from the same directory each time or set `DATABASE_URL` to an absolute path.
+
+### Build without Nix
+
+Use Go 1.25 or newer, a C compiler, Node.js 24 with npm and GNU Make. Run `make build` or use the underlying commands directly.
 
 ```sh
 npm ci --prefix web
 npm run build --prefix web
-go run .
+CGO_ENABLED=1 go build -trimpath -tags embedui .
+ADDR=127.0.0.1:3000 ./okrs-planner
 ```
 
 Open [localhost:3000](http://localhost:3000). With no authentication settings the app runs in demo mode. For a shared deployment, [configure OpenID Connect](#sign-in-with-openid-connect). An empty database starts with an editable Platform Team for the current UTC quarter. Its Jira URLs are examples. To start with a blank database, set `SEED_DEMO=false` before the first launch. Starting the app again preserves saved plans.
 
-For frontend development, keep the Go server on port 3000 and run `npm run dev --prefix web` in another terminal. Vite proxies `/api` to Go. The Go server serves the most recent build in `web/dist`.
+For frontend development, run `go run .` on port 3000 and `npm run dev --prefix web` in another terminal. Vite proxies `/api` to Go. The development server reads `web/dist` from disk. Rebuild the standalone executable with `make build` after frontend changes.
 
 ## Plan a quarter
 
@@ -120,6 +136,8 @@ Use demo mode only with a trusted group and a separate database. Everyone with n
 The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
 ## Tests
+
+Run `make test` to install locked frontend dependencies, build the UI, run the tests and verify that the embedded planner works from an empty directory. To run individual checks during development, use
 
 ```sh
 go test ./...

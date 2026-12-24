@@ -125,7 +125,7 @@ func server(db *sql.DB, identity Identity) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		protected.ServeHTTP(w, r)
 	}))
-	mux.Handle("/", http.FileServer(http.Dir("web/dist")))
+	mux.Handle("/", frontend())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")

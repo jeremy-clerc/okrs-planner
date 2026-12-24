@@ -26,7 +26,7 @@ export const api = {
   create: (name: string) => request<Team>('teams', 'POST', { name }),
   update: (
     team: Team,
-    change: { quarter: string; plan?: Plan; sizing?: SizingEdit } | { name: string },
+    change: { quarter: string; plan?: Plan; sizing?: SizingEdit; ranking?: string[] } | { name: string },
   ) => request<Team>('teams/' + team.id, 'PATCH', { revision: team.revision, ...change }),
   identify: (username: string) => request<{ username: string }>('session', 'POST', { username }),
 }

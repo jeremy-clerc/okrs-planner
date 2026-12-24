@@ -22,7 +22,15 @@ type Team struct {
 	Plans     map[string]Plan `json:"plans"`
 }
 
+type TimeBlock struct {
+	Name   string  `json:"name"`
+	Unit   string  `json:"unit"`
+	Amount float64 `json:"amount"`
+}
+
 type Plan struct {
+	Blocks       []TimeBlock  `json:"blocks"`
+	Rankings     Rankings     `json:"rankings,omitempty"`
 	Sprints      int          `json:"sprints"`
 	Members      []Member     `json:"members"`
 	Objectives   []Objective  `json:"objectives"`
@@ -83,6 +91,20 @@ func (p Plan) validate() error {
 		ids[id] = true
 		return true
 	}
+	for _, block := range p.Blocks {
+		if !validText(block.Name, 60) || !validNumber(block.Amount, 0, 10000) {
+			return errors.New("Give each time block a name and a nonnegative amount with at most two decimals.")
+		}
+		switch block.Unit {
+		case "percent":
+			if block.Amount > 100 {
+				return errors.New("A time block cannot exceed 100% of team capacity.")
+			}
+		case "people", "sprints":
+		default:
+			return errors.New("Measure blocked time in full-time people, a percentage or sprints.")
+		}
+	}
 	for _, m := range p.Members {
 		if !checkID(m.ID) || !validText(m.Name, 80) || !validNumber(m.Capacity, 0, 1) || !validNumber(m.Holidays, 0, float64(2*p.Sprints)) {
 			return errors.New("Check member names, capacity (0–1) and holiday weeks within the quarter.")
@@ -106,6 +128,7 @@ func sampleTeam(now time.Time) Team {
 	return Team{ID: "platform", Name: "Platform Team", Revision: 1, UpdatedBy: "Sample data", Plans: map[string]Plan{
 		key: {
 			Sprints: 6,
+			Blocks:  []TimeBlock{{"Interrupt / MRO", "people", 1}, {"Fun / Innovation", "percent", 10}},
 			Members: []Member{
 				{"m1", "Maya Chen", 1, 1}, {"m2", "Alex Rivera", 1, 0}, {"m3", "Sam Lee", 1, 2},
 				{"m4", "Nina Patel", 1, 0}, {"m5", "Jordan Kim", 0.75, 0}, {"m6", "Theo Rossi", 0.5, 0},

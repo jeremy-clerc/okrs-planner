@@ -15,6 +15,7 @@ function Meter({ stats: s }: { stats: Summary }) {
     >
       <div className="meter-planned" style={{ width: width(s.planned) + '%' }} />
       <div className="meter-reserved" style={{ width: width(s.reserved) + '%' }} />
+      <div className="meter-blocked" style={{ width: width(s.blocked) + '%' }} />
       <div className="ticks" style={{ backgroundSize: 100 / ticks + '% 100%' }} />
     </div>
   )
@@ -71,6 +72,10 @@ export function Overview({
             Dependencies <strong>{s.reserved}</strong>
           </span>
           <span>
+            <i className="meter-blocked" />
+            Blocked time <strong>{s.blocked}</strong>
+          </span>
+          <span>
             <i />
             {s.remaining < 0 ? 'Over capacity' : 'Available'}{' '}
             <strong className={s.remaining < 0 ? 'negative' : ''}>{Math.abs(s.remaining)}</strong>
@@ -86,7 +91,7 @@ export function Overview({
         {s.remaining < 0 ? (
           <div className="below-label negative">
             <CircleHelp size={16} />
-            Dependencies exceed capacity
+            {s.blocked > s.total ? 'Blocked time exceeds capacity' : 'Reservations exceed capacity'}
           </div>
         ) : s.below > 0 ? (
           <div className="below-label">

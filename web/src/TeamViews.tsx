@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Ellipsis, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { BlockedTime } from './BlockedTime'
 import { SizeButton } from './Sizing'
 import { Avatar, Menu } from './ui'
 import {
@@ -55,7 +56,8 @@ export function CapacityView({
   edit,
   remove,
   settings,
-}: Props<Member> & { settings: () => void }) {
+  editBlocks,
+}: Props<Member> & { settings: () => void; editBlocks: () => void }) {
   return (
     <>
       <section className="panel details">
@@ -77,6 +79,7 @@ export function CapacityView({
           <p>After holidays and partial allocations</p>
         </div>
       </section>
+      <BlockedTime plan={plan} stats={stats} edit={editBlocks} />
       <section className="panel pool">
         <div className="table-controls">
           <h2>Team members</h2>
@@ -148,11 +151,15 @@ export function DependenciesView({
         </div>
         <div>
           <h2>Capacity for objectives</h2>
-          <b>{sprints(Math.max(0, Number((stats.total - stats.reserved).toFixed(5))))}</b>
+          <b>{sprints(stats.objectiveBudget)}</b>
           <p className={stats.remaining < 0 ? 'negative' : ''}>
             {stats.remaining < 0
               ? sprints(-stats.remaining) + ' over capacity'
-              : 'From ' + sprints(stats.total) + ' of team capacity'}
+              : 'After ' +
+                sprints(stats.blocked) +
+                ' blocked and ' +
+                sprints(stats.reserved) +
+                ' accepted'}
           </p>
         </div>
       </section>

@@ -83,6 +83,7 @@ func testAPI(t *testing.T, dsn string) {
 		t.Fatal(saved)
 	}
 	testEstimates(t, h, path, saved, alice, bob)
+	testRankings(t, h, path, alice, bob)
 	signedOut := signIn("")
 	if signedOut.MaxAge >= 0 {
 		t.Fatal("cookie should expire")
@@ -127,6 +128,10 @@ func TestSQLiteRestart(t *testing.T) {
 
 func TestValidatePlan(t *testing.T) {
 	invalid := map[string]func(*Plan){
+		"negative block":      func(p *Plan) { p.Blocks[0].Amount = -1 },
+		"excess percent":      func(p *Plan) { p.Blocks[1].Amount = 101 },
+		"unknown block unit":  func(p *Plan) { p.Blocks[0].Unit = "hours" },
+		"missing block name":  func(p *Plan) { p.Blocks[0].Name = "" },
 		"zero sprints":        func(p *Plan) { p.Sprints = 0 },
 		"negative capacity":   func(p *Plan) { p.Members[0].Capacity = -0.1 },
 		"excess capacity":     func(p *Plan) { p.Members[0].Capacity = 1.1 },

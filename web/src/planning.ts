@@ -17,7 +17,16 @@ export function roundedMean(estimates: number[]) {
 export type Objective = Sizing & { jira: string; icon: string }
 export type Decision = 'pending' | 'accepted' | 'refused'
 export type Dependency = Sizing & { from: string; status: Decision }
+export type TimeBlock = { name: string; unit: 'people' | 'percent' | 'sprints'; amount: number }
+export function defaultBlocks(): TimeBlock[] {
+  return [
+    { name: 'Interrupt / MRO', unit: 'people', amount: 1 },
+    { name: 'Fun / Innovation', unit: 'percent', amount: 10 },
+  ]
+}
 export type Plan = {
+  blocks?: TimeBlock[] | null
+  rankings?: Record<string, string[]>
   sprints: number
   members: Member[]
   objectives: Objective[]
@@ -25,6 +34,18 @@ export type Plan = {
 }
 export type TeamRef = { id: string; name: string; revision: number }
 export type Team = TeamRef & { plans: Record<string, Plan>; updatedBy: string }
+
+// A partial list gets the same points for its first pick as a full one.
+// The current order breaks ties, including between unranked objectives.
+export function teamProposal({ objectives, rankings }: Plan) {
+  const scores = new Map<string, number>()
+  for (const picks of Object.values(rankings ?? {})) {
+    picks.forEach((id, index) => scores.set(id, (scores.get(id) ?? 0) + objectives.length - index))
+  }
+  return objectives
+    .map((item, index) => ({ item, index, points: scores.get(item.id) ?? 0 }))
+    .sort((a, b) => b.points - a.points || a.index - b.index)
+}
 
 export function currentQuarter(d = new Date()) {
   return d.getUTCFullYear() + '-Q' + (Math.floor(d.getUTCMonth() / 3) + 1)
@@ -39,6 +60,7 @@ export function planFor(team: Team, quarter: string): Plan {
   const previous = team.plans[keys.filter((q) => q < quarter).at(-1) ?? keys[0]]
   return {
     sprints: previous?.sprints ?? 6,
+    blocks: defaultBlocks(),
     members: previous?.members.map((m) => ({ ...m, holidays: 0 })) ?? [],
     objectives: [],
     dependencies: [],
@@ -53,30 +75,47 @@ const memberTicks = (member: Member, sprints: number) =>
   Math.round(member.capacity * 100) * (sprints * 200 - Math.round(member.holidays * 100))
 export const availableFor = (member: Member, sprints: number) => memberTicks(member, sprints) / scale
 
+// Every percentage uses the same holiday-adjusted capacity. Each block
+// is rounded to the closest representable tick, independent of list order.
+function blockTicks(block: TimeBlock, totalTicks: number, sprintCount: number) {
+  if (block.unit === 'percent') return Math.round((totalTicks * Math.round(block.amount * 100)) / 10000)
+  return ticks(block.amount) * (block.unit === 'people' ? sprintCount : 1)
+}
+export function blockCost(block: TimeBlock, total: number, sprintCount: number) {
+  return blockTicks(block, ticks(total), sprintCount) / scale
+}
+
 export function summarize(plan: Plan) {
   const total = plan.members.reduce((sum, m) => sum + memberTicks(m, plan.sprints), 0)
+  const blocked = (plan.blocks ?? []).reduce(
+    (sum, block) => sum + blockTicks(block, total, plan.sprints),
+    0,
+  )
   const reserved = plan.dependencies.reduce(
     (sum, d) => sum + (d.status === 'accepted' ? ticks(d.size) : 0),
     0,
   )
+  const budget = total - blocked - reserved
   let planned = 0
   let count = 0
   for (const item of plan.objectives) {
-    if (planned + ticks(item.size) + reserved > total) break
+    if (planned + ticks(item.size) > budget) break
     planned += ticks(item.size)
     count++
   }
   const backlog = plan.objectives.slice(count).reduce((sum, o) => sum + ticks(o.size), 0)
   return {
     total: total / scale,
+    blocked: blocked / scale,
+    objectiveBudget: Math.max(0, budget) / scale,
     reserved: reserved / scale,
     planned: planned / scale,
-    used: (reserved + planned) / scale,
-    remaining: (total - reserved - planned) / scale,
+    used: (blocked + reserved + planned) / scale,
+    remaining: (budget - planned) / scale,
     count,
     backlog: backlog / scale,
     below: plan.objectives.length - count,
-    percent: total ? Math.round(((reserved + planned) * 100) / total) : 0,
+    percent: total ? Math.round(((blocked + reserved + planned) * 100) / total) : 0,
   }
 }
 export type Summary = ReturnType<typeof summarize>
@@ -93,6 +132,10 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
       plan.sprints,
       'Total capacity',
       stats.total,
+      'Blocked time',
+      stats.blocked,
+      'Capacity for objectives',
+      stats.objectiveBudget,
       'Accepted dependencies',
       stats.reserved,
       'Planned objectives',
@@ -129,6 +172,14 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
       d.status,
       roundedMean(Object.values(d.estimates ?? {})) ?? '',
       d.override ?? '',
+    ]),
+    [],
+    ['Blocked time', 'Amount', 'Unit', 'Cost (sprints)'],
+    ...(plan.blocks ?? []).map((b) => [
+      b.name,
+      b.amount,
+      b.unit,
+      blockCost(b, stats.total, plan.sprints),
     ]),
     [],
     ['Member', 'Capacity', 'Holiday weeks', 'Available sprints'],

@@ -20,9 +20,24 @@ For frontend development, keep the Go server on port 3000 and run `npm run dev -
 
 1. Choose or create a team in the header, then select a quarter. Choose a username from the account menu or at your first save.
 2. Open **Team capacity**. Click the quarter length to set the sprint count. Add people with a capacity from 0 to 1 and their holiday weeks. A new quarter initially uses the preceding roster and sprint count, falling back to the earliest saved roster or six sprints. It starts with no holidays, dependencies or objectives. The first save creates an independent snapshot.
-3. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
-4. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints and optionally paste a full Jira issue URL. The link opens Jira in a new tab. No Jira credentials are required and no issue data is synchronized.
-5. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
+3. Open **Blocked time** in Planner or Team capacity to adjust reservations.
+4. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
+5. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints and optionally paste a full Jira issue URL. The link opens Jira in a new tab. No Jira credentials are required and no issue data is synchronized.
+6. Use **Rank objectives** to build a team proposal, then **Apply to plan** to use it. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
+
+### Rank objectives together
+
+Open **Rank objectives** and pick your favorites in priority order, or choose **Add all**. Use the drag handles or arrow buttons to reorder your list. **Save ranking** replaces your previous ranking for this team and quarter. Use **Clear** and **Withdraw ranking** to retract it.
+
+Each person's first pick earns one point per objective in the pool, then one less point per place. With eight objectives, a top three earns 8, 7 and 6 points. Unranked objectives earn zero. The team proposal sorts by total points and breaks ties using the current plan order. A deleted objective drops out of all rankings. Adding or removing an objective changes the pool size used in scoring.
+
+**Team proposal** previews the capacity cutoff after blocked time and dependencies. **Apply to plan** makes that order the shared priority. Subsequent votes never reorder the shared plan automatically. The manual controls remain available. As with estimates, rankings use the selected username and are visible in the team API.
+
+### Reserve blocked time
+
+New quarters reserve one full-time person for **Interrupt / MRO** and 10% of team capacity for **Fun / Innovation**. A full-time person costs one person-sprint per sprint in the quarter. Percentages all use the same total after holidays, before other time blocks and dependencies. You can add categories, use fractional people, reserve a fixed number of sprints, set an amount to zero or remove a category.
+
+The planner shows blocked time separately and flags a shortfall if it and accepted work exceed capacity. Quarters saved before this feature keep their existing allocations. Choose **Edit** beside **Blocked time**, then **Restore defaults** and save to add the two standard categories to an existing quarter.
 
 ### Estimate together
 
@@ -34,7 +49,7 @@ The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. 
 
 One sprint is two weeks. Each person's contribution is `capacity × (sprints − holiday weeks / 2)`. For example, with six sprints and two holiday weeks, someone at 0.6 capacity contributes three person-sprints. The team's capacity is the sum of all contributions. Capacity, holiday weeks and estimates accept up to two decimal places. Allocation uses integer units internally.
 
-The planner subtracts accepted dependencies first, then takes whole objectives in priority order. The first objective that would exceed the balance and everything below it are marked **Below the line**. In the sample, 30 available sprints fund 5 sprints of dependencies and 22 sprints of objectives. The next objective needs 5 sprints and only 3 remain. Move the 3-sprint search objective above the cutoff to see an exact fit.
+The planner deducts blocked time and accepted dependencies before taking whole objectives in priority order. The first objective that would exceed the balance and everything below it are marked **Below the line**. In a six-sprint example with 30 available person-sprints, Interrupt / MRO reserves 6, innovation reserves 3 and accepted requests reserve 5. The remaining 16 can fund objectives.
 
 ## Configuration
 
@@ -56,7 +71,7 @@ The same schema and queries run on both drivers. Switching the URL selects a sep
 
 This proof of concept is for a trusted group. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned, HTTP-only, SameSite=Lax cookie for one year and records the last editor per team. Signing out clears that cookie. For production, replace the `Identity` adapter in `identity.go` with verified SSO, protect read routes, and add team-level authorization.
 
-The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Individual estimate submissions from the size dialog merge with the most recent plan and retain other users’ estimates. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
+The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Individual rankings and estimate submissions from the size dialog merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
 ## Tests
 

@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availableFor, currentQuarter, planFor, summarize, roundedMean } from '../src/planning.ts'
+import {
+  availableFor,
+  currentQuarter,
+  planFor,
+  summarize,
+  roundedMean,
+  defaultBlocks,
+  teamProposal,
+} from '../src/planning.ts'
 
 const base = {
   sprints: 6,
@@ -24,6 +32,8 @@ test('two weeks per sprint, holidays prorated by individual capacity', () => {
 test('accepted work comes first and the first oversized objective sets the cutoff', () => {
   assert.deepEqual(summarize(base), {
     total: 7.75,
+    blocked: 0,
+    objectiveBudget: 6.75,
     reserved: 1,
     planned: 4,
     used: 5,
@@ -62,6 +72,7 @@ test('quarters inherit roster and sprint count without reusing holidays, request
   assert.deepEqual(next, {
     members: base.members.map((m) => ({ ...m, holidays: 0 })),
     sprints: 6,
+    blocks: defaultBlocks(),
     dependencies: [],
     objectives: [],
   })
@@ -77,4 +88,68 @@ test('estimate preview rounds the mean once to a positive half sprint', () => {
   assert.equal(roundedMean([3.24, 3.74, 2.7]), 3)
   assert.equal(roundedMean([2.4, 6]), 4)
   assert.equal(roundedMean([0.1]), 0.5)
+})
+
+test('partial ballots score the same first place and ties retain manual order', () => {
+  const objectives = ['B', 'A', 'C', 'E', 'D'].map((id) => ({ id, size: 1 }))
+  const rankings = { Ari: ['C', 'A', 'B'], Bo: ['B', 'A', 'C'] }
+  const result = teamProposal({ objectives, rankings })
+  assert.deepEqual(
+    result.map((r) => [r.item.id, r.points]),
+    [
+      ['B', 8],
+      ['A', 8],
+      ['C', 8],
+      ['E', 0],
+      ['D', 0],
+    ],
+  )
+  const proposed = teamProposal({ objectives, rankings: { ...rankings, Cam: ['C'] } })
+  assert.equal(proposed[0].points, 13)
+  assert.equal(proposed[0].item.id, 'C')
+  assert.equal(objectives[0].id, 'B')
+  assert.deepEqual(
+    teamProposal({ objectives }).map((r) => r.item),
+    objectives,
+  )
+})
+
+test('fixed MRO and innovation use separate bases before dependency and objective allocation', () => {
+  const plan = { ...base, blocks: defaultBlocks() }
+  const stats = summarize(plan)
+  assert.equal(stats.blocked, 6.775)
+  assert.equal(stats.reserved, 1)
+  assert.equal(stats.remaining, -0.025)
+  assert.equal(stats.objectiveBudget, 0)
+  assert.equal(stats.count, 0)
+  const bigger = {
+    ...plan,
+    members: Array(5).fill({ capacity: 1, holidays: 0 }),
+    dependencies: [{ size: 5, status: 'accepted' }],
+  }
+  assert.equal(summarize(bigger).objectiveBudget, 16)
+  assert.equal(summarize({ ...bigger, sprints: 4 }).blocked, 6)
+  const custom = [
+    { unit: 'people', amount: 0.5 },
+    { unit: 'percent', amount: 15 },
+    { unit: 'sprints', amount: 1 },
+  ]
+  assert.equal(summarize({ ...bigger, blocks: custom }).objectiveBudget, 16.5)
+  assert.equal(summarize({ ...bigger, blocks: [] }).blocked, 0)
+})
+
+test('team proposal forecasts the same cutoff as applying the order', () => {
+  const plan = {
+    ...base,
+    blocks: [{ unit: 'sprints', amount: 3 }],
+    objectives: [
+      { id: 'large', size: 4 },
+      { id: 'small', size: 1 },
+    ],
+    rankings: { Ana: ['small'] },
+  }
+  assert.equal(summarize(plan).count, 0)
+  const objectives = teamProposal(plan).map((row) => row.item)
+  assert.equal(summarize({ ...plan, objectives }).count, 1)
+  assert.equal(plan.objectives[0].id, 'large')
 })

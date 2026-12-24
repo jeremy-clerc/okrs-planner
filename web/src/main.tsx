@@ -27,7 +27,9 @@ import {
 } from './planning'
 import { Avatar, Dialog, Form, Menu, Teams, QuarterPicker, field } from './ui'
 import { EditorDialog, type Editor } from './Editors'
+import { BlockedTime, BlockedTimeDialog } from './BlockedTime'
 import { Overview } from './Overview'
+import { RankingDialog } from './Ranking'
 import { Objectives } from './Objectives'
 import { CapacityView, DependenciesView } from './TeamViews'
 
@@ -60,7 +62,13 @@ const tabs = [
 
 type Tab = (typeof tabs)[number]
 type Operation = () => Promise<Team>
-type Popup = Editor | { kind: 'newTeam' } | { kind: 'rename' } | { kind: 'help' }
+type Popup =
+  | Editor
+  | { kind: 'blocks' }
+  | { kind: 'ranking'; teamView: boolean; justSaved?: boolean }
+  | { kind: 'newTeam' }
+  | { kind: 'rename' }
+  | { kind: 'help' }
 
 function App() {
   const [team, setTeam] = useState<Team>()
@@ -176,7 +184,11 @@ function App() {
         const next = await operation()
         if (next.id !== team?.id) setTab(tabs[0])
         setCurrent(next)
-        setModal(undefined)
+        setModal((current) =>
+          current?.kind === 'ranking' && !current.teamView
+            ? { kind: 'ranking', teamView: true, justSaved: true }
+            : undefined,
+        )
       }
     } catch (e) {
       if (e instanceof APIError && e.status === 409 && team) {
@@ -427,9 +439,11 @@ function App() {
                 capacity={() => switchTab(tabs[1])}
                 help={() => show({ kind: 'help' })}
               />
+              <BlockedTime plan={plan} stats={stats} edit={() => show({ kind: 'blocks' })} />
               <Objectives
                 key={team.id + quarter}
                 items={plan.objectives}
+                rank={() => show({ kind: 'ranking', teamView: false })}
                 estimate={(item) => show({ kind: 'estimate', item })}
                 stats={stats}
                 add={add}
@@ -441,6 +455,7 @@ function App() {
             </>
           ) : tab.id === 'capacity' ? (
             <CapacityView
+              editBlocks={() => show({ kind: 'blocks' })}
               plan={plan}
               stats={stats}
               add={add}
@@ -475,6 +490,12 @@ function App() {
               holiday weeks ÷ 2). A new quarter starts with the nearest earlier roster, or the first
               available roster, and no holidays.
             </p>
+            <h3>Reserve blocked time</h3>
+            <p>
+              Edit Blocked time to reserve full-time people, a percentage of capacity after holidays or a
+              fixed number of sprints. All categories are separate from accepted dependencies. Set a
+              category to zero or remove it to release the time.
+            </p>
             <h3>Review dependencies</h3>
             <p>
               Accepted requests reserve their full size first, even if they exceed team capacity. Refused
@@ -489,8 +510,10 @@ function App() {
             </p>
             <h3>Prioritize objectives</h3>
             <p>
-              Drag the handles or edit the priority number. On the keyboard, focus a handle, press Space,
-              use the arrows and press Space again. The first objective that does not fit and everything
+              Use Rank objectives to save your own favorites. Under Team proposal, Apply to plan makes
+              the suggested order the shared priority. Later votes leave it in place. Drag the handles or
+              edit the priority number to adjust it. On the keyboard, focus a handle, press Space, use
+              the arrows and press Space again. The first objective that does not fit and everything
               after it fall below the line.
             </p>
             <h3>Plan another quarter</h3>
@@ -507,19 +530,47 @@ function App() {
         </Dialog>
       )}
       {teamDialog}
-      {modal && modal.kind !== 'newTeam' && modal.kind !== 'rename' && modal.kind !== 'help' && (
-        <EditorDialog
-          error={profile ? null : alert}
-          editor={modal}
-          username={username}
+      {modal?.kind === 'blocks' && (
+        <BlockedTimeDialog
           plan={plan}
-          quarter={quarter}
-          team={team}
           busy={busy}
-          save={save}
+          error={profile ? null : alert}
           onClose={close}
+          save={(blocks) => save({ blocks })}
         />
       )}
+      {modal?.kind === 'ranking' && (
+        <RankingDialog
+          plan={plan}
+          username={username}
+          busy={busy}
+          onClose={close}
+          teamView={modal.teamView}
+          justSaved={!!modal.justSaved}
+          error={profile ? null : alert}
+          changeView={(teamView) => show({ kind: 'ranking', teamView })}
+          save={(ranking) => persist(() => api.update(team, { quarter, ranking }))}
+          apply={(objectives) => save({ objectives })}
+        />
+      )}
+      {modal &&
+        modal.kind !== 'blocks' &&
+        modal.kind !== 'ranking' &&
+        modal.kind !== 'newTeam' &&
+        modal.kind !== 'rename' &&
+        modal.kind !== 'help' && (
+          <EditorDialog
+            error={profile ? null : alert}
+            editor={modal}
+            username={username}
+            plan={plan}
+            quarter={quarter}
+            team={team}
+            busy={busy}
+            save={save}
+            onClose={close}
+          />
+        )}
       {profileDialog}
     </>
   )

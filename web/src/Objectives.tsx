@@ -25,6 +25,7 @@ import {
   Ellipsis,
   GripVertical,
   ListFilter,
+  ListOrdered,
   Pencil,
   Plus,
   Search,
@@ -191,12 +192,14 @@ export function Objectives({
   remove,
   add,
   reorder,
+  rank,
   busy,
 }: Actions & {
   items: Objective[]
   stats: Summary
   add: () => void
   reorder: (items: Objective[]) => void
+  rank: () => void
   busy: boolean
 }) {
   const [query, setQuery] = useState('')
@@ -219,9 +222,17 @@ export function Objectives({
   return (
     <section className="panel pool">
       <div className="table-controls row spread">
-        <h2 className="row">
-          Objective pool <span className="count">{items.length}</span>
-        </h2>
+        <div className="pool-heading row">
+          <h2 className="row">
+            Objective pool <span className="count">{items.length}</span>
+          </h2>
+          {!!items.length && (
+            <button className="text-button rank-open" onClick={rank}>
+              <ListOrdered size={16} />
+              Rank objectives
+            </button>
+          )}
+        </div>
         <div className="tools row">
           <label className="search">
             <Search size={16} />

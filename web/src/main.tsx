@@ -21,6 +21,7 @@ import {
   planFor,
   summarize,
   type Plan,
+  type SizingEdit,
   type Team,
   type TeamRef,
 } from './planning'
@@ -302,8 +303,10 @@ function App() {
 
   const plan = planFor(team, quarter)
   const stats = summarize(plan)
-  const save = (change: Partial<Plan>) =>
-    persist(() => api.update(team, { quarter, plan: { ...plan, ...change } }))
+  const save = (change?: Partial<Plan>, sizing?: SizingEdit) =>
+    persist(() =>
+      api.update(team, { quarter, plan: change ? { ...plan, ...change } : undefined, sizing }),
+    )
   const add = () => show({ kind: tab.kind })
   const pendingCount = plan.dependencies.filter((d) => d.status === 'pending').length
   return (
@@ -427,6 +430,7 @@ function App() {
               <Objectives
                 key={team.id + quarter}
                 items={plan.objectives}
+                estimate={(item) => show({ kind: 'estimate', item })}
                 stats={stats}
                 add={add}
                 edit={(item) => show({ kind: 'objective', item })}
@@ -446,6 +450,7 @@ function App() {
             />
           ) : (
             <DependenciesView
+              estimate={(item) => show({ kind: 'estimate', item })}
               plan={plan}
               stats={stats}
               add={add}
@@ -475,6 +480,13 @@ function App() {
               Accepted requests reserve their full size first, even if they exceed team capacity. Refused
               and pending requests cost nothing.
             </p>
+            <h3>Estimate together</h3>
+            <p>
+              Click the sprint size of an objective or dependency to add or change your estimate. Each
+              username counts once. The plan uses the average rounded to the nearest half sprint, with a
+              minimum of 0.5. Override fixes the size while teammates continue estimating. Use average
+              restores the calculation.
+            </p>
             <h3>Prioritize objectives</h3>
             <p>
               Drag the handles or edit the priority number. On the keyboard, focus a handle, press Space,
@@ -499,6 +511,7 @@ function App() {
         <EditorDialog
           error={profile ? null : alert}
           editor={modal}
+          username={username}
           plan={plan}
           quarter={quarter}
           team={team}

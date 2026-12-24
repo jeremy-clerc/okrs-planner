@@ -37,19 +37,19 @@ type Member struct {
 }
 
 type Objective struct {
-	ID    string  `json:"id"`
-	Title string  `json:"title"`
-	Size  float64 `json:"size"`
-	Jira  string  `json:"jira"`
-	Icon  string  `json:"icon"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Sizing
+	Jira string `json:"jira"`
+	Icon string `json:"icon"`
 }
 
 type Dependency struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	From   string  `json:"from"`
-	Size   float64 `json:"size"`
-	Status string  `json:"status"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	From  string `json:"from"`
+	Sizing
+	Status string `json:"status"`
 }
 
 var quarterKey = regexp.MustCompile(`^(19|20|21)[0-9]{2}-Q[1-4]$`)
@@ -111,19 +111,19 @@ func sampleTeam(now time.Time) Team {
 				{"m4", "Nina Patel", 1, 0}, {"m5", "Jordan Kim", 0.75, 0}, {"m6", "Theo Rossi", 0.5, 0},
 			},
 			Objectives: []Objective{
-				{"o1", "Launch self-service onboarding", 6, "https://example.atlassian.net/browse/PLAT-142", "rocket"},
-				{"o2", "Reduce API latency by 40%", 4, "https://example.atlassian.net/browse/PLAT-138", "gauge"},
-				{"o3", "Enable SSO for enterprise customers", 5, "https://example.atlassian.net/browse/PLAT-151", "shield"},
-				{"o4", "Improve analytics dashboard", 3, "https://example.atlassian.net/browse/PLAT-127", "chart"},
-				{"o5", "Automate deployment pipelines", 4, "https://example.atlassian.net/browse/PLAT-156", "workflow"},
-				{"o6", "Migrate legacy billing service", 5, "https://example.atlassian.net/browse/PLAT-162", "database"},
-				{"o7", "Build developer documentation hub", 4, "", "book"},
-				{"o8", "Add AI-powered search", 3, "https://example.atlassian.net/browse/PLAT-169", "sparkles"},
+				{"o1", "Launch self-service onboarding", Sizing{Size: 6}, "https://example.atlassian.net/browse/PLAT-142", "rocket"},
+				{"o2", "Reduce API latency by 40%", Sizing{Size: 4}, "https://example.atlassian.net/browse/PLAT-138", "gauge"},
+				{"o3", "Enable SSO for enterprise customers", Sizing{Size: 5}, "https://example.atlassian.net/browse/PLAT-151", "shield"},
+				{"o4", "Improve analytics dashboard", Sizing{Size: 3}, "https://example.atlassian.net/browse/PLAT-127", "chart"},
+				{"o5", "Automate deployment pipelines", Sizing{Size: 4}, "https://example.atlassian.net/browse/PLAT-156", "workflow"},
+				{"o6", "Migrate legacy billing service", Sizing{Size: 5}, "https://example.atlassian.net/browse/PLAT-162", "database"},
+				{"o7", "Build developer documentation hub", Sizing{Size: 4}, "", "book"},
+				{"o8", "Add AI-powered search", Sizing{Size: 3}, "https://example.atlassian.net/browse/PLAT-169", "sparkles"},
 			},
 			Dependencies: []Dependency{
-				{"d1", "Expose customer events API", "Growth", 3, "accepted"},
-				{"d2", "Support audit log export", "Security", 2, "accepted"},
-				{"d3", "Add usage metering webhooks", "Billing", 2, "pending"},
+				{"d1", "Expose customer events API", "Growth", Sizing{Size: 3}, "accepted"},
+				{"d2", "Support audit log export", "Security", Sizing{Size: 2}, "accepted"},
+				{"d3", "Add usage metering webhooks", "Billing", Sizing{Size: 2}, "pending"},
 			},
 		},
 	}}

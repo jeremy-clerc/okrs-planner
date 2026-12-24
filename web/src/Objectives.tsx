@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react'
 import { jiraKey, sprints, type Objective, type Summary } from './planning'
+import { SizeButton } from './Sizing'
 import { Menu, ObjectiveIcon } from './ui'
 
 function Jira({ url }: { url: string }) {
@@ -56,7 +57,11 @@ function Jira({ url }: { url: string }) {
   )
 }
 
-type Actions = { edit: (o: Objective) => void; remove: (o: Objective) => void }
+type Actions = {
+  estimate: (o: Objective) => void
+  edit: (o: Objective) => void
+  remove: (o: Objective) => void
+}
 type RowProps = Actions & {
   item: Objective
   index: number
@@ -65,7 +70,17 @@ type RowProps = Actions & {
   last: boolean
   draggable: boolean
 }
-function ObjectiveRow({ item, index, planned, edit, remove, move, last, draggable }: RowProps) {
+function ObjectiveRow({
+  item,
+  index,
+  planned,
+  estimate,
+  edit,
+  remove,
+  move,
+  last,
+  draggable,
+}: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !draggable,
@@ -105,9 +120,7 @@ function ObjectiveRow({ item, index, planned, edit, remove, move, last, draggabl
         <Jira url={item.jira} />
       </div>
       <div role="cell" className="size-cell">
-        <button title="Edit size" onClick={() => edit(item)}>
-          {sprints(item.size)}
-        </button>
+        <SizeButton item={item} onClick={() => estimate(item)} />
       </div>
       <div role="cell" className="status-cell">
         <span className={'badge ' + (planned ? 'accepted' : 'below')}>
@@ -174,6 +187,7 @@ export function Objectives({
   items,
   stats,
   edit,
+  estimate,
   remove,
   add,
   reorder,
@@ -291,6 +305,7 @@ export function Objectives({
                   index={index}
                   planned={index < stats.count}
                   edit={edit}
+                  estimate={estimate}
                   remove={remove}
                   move={move}
                   last={index === items.length - 1}

@@ -317,22 +317,4 @@ export function Form({
   )
 }
 
-export function SizeField({ size }: { size?: number }) {
-  return (
-    <label>
-      Size (sprints)
-      <input
-        required
-        type="number"
-        min=".01"
-        max="10000"
-        name="size"
-        step=".01"
-        defaultValue={size}
-        placeholder="e.g. 3"
-      />
-    </label>
-  )
-}
-
 export const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()

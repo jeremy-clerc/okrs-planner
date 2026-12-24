@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availableFor, currentQuarter, planFor, summarize } from '../src/planning.ts'
+import { availableFor, currentQuarter, planFor, summarize, roundedMean } from '../src/planning.ts'
 
 const base = {
   sprints: 6,
@@ -69,4 +69,12 @@ test('quarters inherit roster and sprint count without reusing holidays, request
   assert.equal(base.members[0].capacity, 1)
   assert.equal(planFor(team, '2026-Q3'), base)
   assert.equal(currentQuarter(new Date('2027-01-01T00:00:00Z')), '2027-Q1')
+})
+
+test('estimate preview rounds the mean once to a positive half sprint', () => {
+  assert.equal(roundedMean([]), undefined)
+  assert.equal(roundedMean([3, 4.5]), 4)
+  assert.equal(roundedMean([3.24, 3.74, 2.7]), 3)
+  assert.equal(roundedMean([2.4, 6]), 4)
+  assert.equal(roundedMean([0.1]), 0.5)
 })

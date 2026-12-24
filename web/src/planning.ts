@@ -1,7 +1,22 @@
 export type Member = { id: string; name: string; capacity: number; holidays: number }
-export type Objective = { id: string; title: string; size: number; jira: string; icon: string }
+export type Sizing = {
+  id: string
+  title: string
+  size: number
+  estimates?: Record<string, number>
+  override?: number
+}
+export type SizingEdit = { id: string; estimate?: number; override?: number; clearOverride?: boolean }
+
+export function roundedMean(estimates: number[]) {
+  if (!estimates.length) return undefined
+  const sum = estimates.reduce((total, x) => total + Math.round(x * 100), 0)
+  return Math.max(1, Math.round(sum / (50 * estimates.length))) / 2
+}
+
+export type Objective = Sizing & { jira: string; icon: string }
 export type Decision = 'pending' | 'accepted' | 'refused'
-export type Dependency = { id: string; title: string; size: number; from: string; status: Decision }
+export type Dependency = Sizing & { from: string; status: Decision }
 export type Plan = {
   sprints: number
   members: Member[]
@@ -88,17 +103,33 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
       stats.backlog,
     ],
     [],
-    ['Priority', 'Objective', 'Size (sprints)', 'Status', 'Jira'],
+    ['Priority', 'Objective', 'Size (sprints)', 'Status', 'Jira', 'Rounded average', 'Manual override'],
     ...plan.objectives.map((o, i) => [
       i + 1,
       o.title,
       o.size,
       i < stats.count ? 'In plan' : 'Below the line',
       o.jira,
+      roundedMean(Object.values(o.estimates ?? {})) ?? '',
+      o.override ?? '',
     ]),
     [],
-    ['Dependency', 'Requesting team', 'Size (sprints)', 'Decision'],
-    ...plan.dependencies.map((d) => [d.title, d.from, d.size, d.status]),
+    [
+      'Dependency',
+      'Requesting team',
+      'Size (sprints)',
+      'Decision',
+      'Rounded average',
+      'Manual override',
+    ],
+    ...plan.dependencies.map((d) => [
+      d.title,
+      d.from,
+      d.size,
+      d.status,
+      roundedMean(Object.values(d.estimates ?? {})) ?? '',
+      d.override ?? '',
+    ]),
     [],
     ['Member', 'Capacity', 'Holiday weeks', 'Available sprints'],
     ...plan.members.map((m) => [m.name, m.capacity, m.holidays, availableFor(m, plan.sprints)]),

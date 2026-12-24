@@ -1,4 +1,4 @@
-import type { Team, TeamRef, Plan } from './planning'
+import type { Team, TeamRef, Plan, SizingEdit } from './planning'
 
 export class APIError extends Error {
   constructor(
@@ -24,7 +24,9 @@ export const api = {
   list: () => request<{ teams: TeamRef[]; username: string }>('teams'),
   get: (id: string) => request<Team>('teams/' + id),
   create: (name: string) => request<Team>('teams', 'POST', { name }),
-  update: (team: Team, change: { quarter: string; plan: Plan } | { name: string }) =>
-    request<Team>('teams/' + team.id, 'PATCH', { revision: team.revision, ...change }),
+  update: (
+    team: Team,
+    change: { quarter: string; plan?: Plan; sizing?: SizingEdit } | { name: string },
+  ) => request<Team>('teams/' + team.id, 'PATCH', { revision: team.revision, ...change }),
   identify: (username: string) => request<{ username: string }>('session', 'POST', { username }),
 }

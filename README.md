@@ -24,6 +24,12 @@ For frontend development, keep the Go server on port 3000 and run `npm run dev -
 4. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints and optionally paste a full Jira issue URL. The link opens Jira in a new tab. No Jira credentials are required and no issue data is synchronized.
 5. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
 
+### Estimate together
+
+Click a sprint size in **Planner** or **Dependencies** to open **Sprint estimates**. Enter your own estimate and save. Everyone can see the individual estimates. Each username has one estimate per item per quarter, and changing your number replaces your previous contribution. A new item uses its creator’s estimate. For a copied objective, the old size is suggested as the new creator’s estimate. The old votes stay in their original quarter. Sample items retain their starting sizes until someone estimates them.
+
+The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. Ties round up, with a minimum of 0.5 for positive work. For example, 3 and 4.5 average to 3.75, so the plan uses 4. Choose **Override** to specify an exact manual size with up to two decimals. Estimates can still change while the override is active. **Use average** restores the latest calculation. Both the capacity cutoff and CSV export use the effective size.
+
 ### How the cutoff works
 
 One sprint is two weeks. Each person's contribution is `capacity × (sprints − holiday weeks / 2)`. For example, with six sprints and two holiday weeks, someone at 0.6 capacity contributes three person-sprints. The team's capacity is the sum of all contributions. Capacity, holiday weeks and estimates accept up to two decimal places. Allocation uses integer units internally.
@@ -50,7 +56,7 @@ The same schema and queries run on both drivers. Switching the URL selects a sep
 
 This proof of concept is for a trusted group. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned, HTTP-only, SameSite=Lax cookie for one year and records the last editor per team. Signing out clears that cookie. For production, replace the `Identity` adapter in `identity.go` with verified SSO, protect read routes, and add team-level authorization.
 
-The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. When two edits race, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. Each save sends the selected quarter and the server rewrites one team record.
+The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Individual estimate submissions from the size dialog merge with the most recent plan and retain other users’ estimates. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
 ## Tests
 

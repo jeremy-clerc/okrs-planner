@@ -82,6 +82,7 @@ func testAPI(t *testing.T, dsn string) {
 	if len(saved.Plans["2026-Q1"].Objectives) != 8 || len(saved.Plans["2026-Q2"].Objectives) != 2 || saved.UpdatedBy != "Alice" {
 		t.Fatal(saved)
 	}
+	testEstimates(t, h, path, saved, alice, bob)
 	signedOut := signIn("")
 	if signedOut.MaxAge >= 0 {
 		t.Fatal("cookie should expire")

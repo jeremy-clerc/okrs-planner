@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Ellipsis, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { SizeButton } from './Sizing'
 import { Avatar, Menu } from './ui'
 import {
   availableFor,
@@ -126,7 +127,11 @@ export function DependenciesView({
   edit,
   remove,
   decide,
-}: Props<Dependency> & { decide: (d: Dependency, choice: Decision) => void }) {
+  estimate,
+}: Props<Dependency> & {
+  estimate: (item: Dependency) => void
+  decide: (d: Dependency, choice: Decision) => void
+}) {
   const count = (status: Decision) => plan.dependencies.filter((d) => d.status === status).length
   return (
     <>
@@ -168,7 +173,9 @@ export function DependenciesView({
               {d.title}
             </button>
             <span data-label="From">{d.from}</span>
-            <span data-label="Size">{sprints(d.size)}</span>
+            <span data-label="Size">
+              <SizeButton item={d} onClick={() => estimate(d)} />
+            </span>
             <div className="decision">
               {d.status === 'pending' ? (
                 <>

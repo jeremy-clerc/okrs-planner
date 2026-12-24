@@ -96,47 +96,9 @@ func server(db *sql.DB, identity Identity) http.Handler {
 			fail(w, 401, "Choose a username to save changes.")
 			return
 		}
-		var input struct {
-			Revision int64   `json:"revision"`
-			Name     *string `json:"name"`
-			Quarter  string  `json:"quarter"`
-			Plan     *Plan   `json:"plan"`
-		}
-		if !decode(w, r, &input) {
-			return
-		}
-		t, err := loadTeam(r.Context(), db, r.PathValue("id"))
-		if dbError(w, err) {
-			return
-		}
-		if t.Revision != input.Revision {
-			dbError(w, errConflict)
-			return
-		}
-		if input.Name != nil {
-			if !validText(*input.Name, 60) {
-				fail(w, 400, "Enter a team name of up to 60 characters.")
-				return
-			}
-			t.Name = *input.Name
-		}
-		if input.Plan != nil {
-			if !quarterKey.MatchString(input.Quarter) {
-				fail(w, 400, "Invalid quarter.")
-				return
-			}
-			if err := input.Plan.validate(); err != nil {
-				fail(w, 400, err.Error())
-				return
-			}
-			t.Plans[input.Quarter] = *input.Plan
-		} else if input.Name == nil || input.Quarter != "" {
-			fail(w, 400, "Provide a team name or a quarterly plan.")
-			return
-		}
-		t.UpdatedBy = username
-		if !dbError(w, saveTeam(r.Context(), db, &t)) {
-			respond(w, 200, t)
+		var input teamUpdate
+		if decode(w, r, &input) {
+			updateTeam(r.Context(), db, w, r.PathValue("id"), username, input)
 		}
 	})
 	mux := http.NewServeMux()

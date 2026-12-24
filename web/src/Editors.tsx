@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Dialog, Form, field, icons, ObjectiveIcon, SizeField, type Close } from './ui'
+import { SizingFields, sizingChange } from './Sizing'
+import { Dialog, Form, field, icons, ObjectiveIcon, type Close } from './ui'
 import {
   quarterLabel,
   type Team,
@@ -7,6 +8,8 @@ import {
   type Objective,
   type Dependency,
   type Plan,
+  type Sizing,
+  type SizingEdit,
 } from './planning'
 
 // Support plain HTTP on trusted local networks as well as HTTPS.
@@ -17,6 +20,7 @@ function newID() {
 
 export type Editor =
   | { kind: 'objective'; item?: Objective }
+  | { kind: 'estimate'; item: Sizing }
   | { kind: 'member'; item?: Member }
   | { kind: 'dependency'; item?: Dependency }
   | { kind: 'length' }
@@ -28,7 +32,8 @@ type Props = Close & {
   team: Team
   plan: Plan
   quarter: string
-  save: (data: Partial<Plan>) => void
+  username: string
+  save: (data?: Partial<Plan>, sizing?: SizingEdit) => void
 }
 function ObjectiveEditor({
   item,
@@ -37,6 +42,7 @@ function ObjectiveEditor({
   quarter,
   save,
   error,
+  username,
   ...rest
 }: Props & { item?: Objective }) {
   const [icon, setIcon] = useState(item?.icon ?? 'target')
@@ -59,13 +65,13 @@ function ObjectiveEditor({
     const value = {
       id: initial?.id ?? newID(),
       title: field(form, 'title'),
-      size: Number(field(form, 'size')),
+      size: item?.size ?? Number(field(form, 'size')),
       jira: field(form, 'jira'),
       icon,
     }
     const objectives = plan.objectives.filter((o) => o.id !== value.id)
     objectives.splice(Number(field(form, 'rank')) - 1, 0, value)
-    save({ objectives })
+    save({ objectives }, sizingChange(form, value.id, item))
   }
   return (
     <Dialog title={item ? 'Edit objective' : 'Add objective'} onClose={rest.onClose}>
@@ -120,8 +126,12 @@ function ObjectiveEditor({
             ))}
           </div>
         </div>
-        <div className="pair">
-          <SizeField key={'s' + copy} size={initial?.size} />
+        <SizingFields
+          key={'s' + copy}
+          item={item}
+          initial={item ? undefined : initial?.size}
+          username={username}
+        >
           <label>
             Priority
             <input
@@ -133,7 +143,7 @@ function ObjectiveEditor({
               defaultValue={originalIndex + 1}
             />
           </label>
-        </div>
+        </SizingFields>
         <label>
           <span>
             Jira link <small>(optional)</small>
@@ -155,9 +165,28 @@ function ObjectiveEditor({
 }
 
 export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
-  const { busy, plan, save, onClose, quarter, error } = props
+  const { busy, plan, save, onClose, quarter, error, username } = props
   const rest = { busy, onClose }
   switch (editor.kind) {
+    case 'estimate': {
+      const item = editor.item
+      return (
+        <Dialog title="Sprint estimates" onClose={onClose}>
+          <Form
+            {...rest}
+            onSave={(form) => {
+              const sizing = sizingChange(form, item.id, item)
+              if (sizing) save(undefined, sizing)
+              else onClose()
+            }}
+          >
+            {error}
+            <h3 className="estimate-title">{item.title}</h3>
+            <SizingFields item={item} username={username} standalone />
+          </Form>
+        </Dialog>
+      )
+    }
     case 'objective':
       return <ObjectiveEditor item={editor.item} {...props} />
     case 'member': {
@@ -228,15 +257,18 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
         const dependency: Dependency = {
           id: d?.id ?? newID(),
           title: field(form, 'title'),
-          size: Number(field(form, 'size')),
+          size: d?.size ?? Number(field(form, 'size')),
           from: field(form, 'from'),
           status: field(form, 'status') as Dependency['status'],
         }
-        save({
-          dependencies: d
-            ? plan.dependencies.map((x) => (x.id === d.id ? dependency : x))
-            : [...plan.dependencies, dependency],
-        })
+        save(
+          {
+            dependencies: d
+              ? plan.dependencies.map((x) => (x.id === d.id ? dependency : x))
+              : [...plan.dependencies, dependency],
+          },
+          sizingChange(form, dependency.id, d),
+        )
       }
       return (
         <Dialog title={d ? 'Edit dependency' : 'Add dependency'} onClose={onClose}>
@@ -257,8 +289,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
               Requesting team
               <input name="from" required maxLength={80} pattern=".*\S.*" defaultValue={d?.from} />
             </label>
-            <div className="pair">
-              <SizeField size={d?.size} />
+            <SizingFields item={d} username={username}>
               <label>
                 Decision
                 <select name="status" defaultValue={d?.status ?? 'pending'}>
@@ -267,7 +298,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
                   <option value="refused">Refused</option>
                 </select>
               </label>
-            </div>
+            </SizingFields>
           </Form>
         </Dialog>
       )

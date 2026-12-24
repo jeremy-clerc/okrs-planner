@@ -2,6 +2,27 @@
 
 Plan a team's quarter by ranking objectives against available person-sprints. A Go server serves the React/TypeScript UI and JSON API from one origin. The default database is SQLite.
 
+## Run a prebuilt release
+
+Download the archive for your system from [GitHub Releases](https://github.com/jeremy-clerc/okrs-planner/releases) and extract it. Each archive contains the server with the UI embedded and this guide. No local Go, Node.js or Nix installation is required.
+
+| System | Archive |
+| --- | --- |
+| Linux on x86-64 | `okrs-planner-linux-amd64.tar.gz` |
+| Linux on ARM64 | `okrs-planner-linux-arm64.tar.gz` |
+| macOS on Apple silicon | `okrs-planner-darwin-arm64.tar.gz` |
+| macOS on Intel | `okrs-planner-darwin-amd64.tar.gz` |
+| Windows on x86-64 | `okrs-planner-windows-amd64.zip` |
+
+Compare the archive’s SHA-256 hash with the entry in the release’s `SHA256SUMS`. From a writable directory containing the extracted executable, run `ADDR=127.0.0.1:3000 ./okrs-planner` on Linux or macOS. In Windows PowerShell, run
+
+```powershell
+$env:ADDR = "127.0.0.1:3000"
+.\okrs-planner.exe
+```
+
+Open [localhost:3000](http://localhost:3000). For upgrades, back up your database and replace the executable while the server is stopped. Keep the same working directory or set an absolute `DATABASE_URL`.
+
 ## Run locally
 
 ### Build with Nix
@@ -134,6 +155,19 @@ To link historical votes, back up the database, stop other writers and verify th
 Use demo mode only with a trusted group and a separate database. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned HTTP-only, SameSite=Lax cookie for one year. Signing out clears that cookie.
 
 The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
+
+## Continuous integration and releases
+
+[Build and release](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, version tags and manual runs. It tests the frontend and backend against SQLite and a disposable PostgreSQL service, builds the UI once, then compiles and tests the embedded application on native runners. The five packages are available as workflow artifacts for seven days. Use **Actions → Build and release → Run workflow** to build packages without publishing.
+
+To publish a release, tag a tested commit and push that tag. For example, from the commit you want to release, run
+
+```sh
+git tag -a v1.2.3 -m "Release v1.2.3"
+git push origin v1.2.3
+```
+
+Choose an unused version. A tag such as `v1.2.3-rc.1` publishes a prerelease. A tag such as `v1.2.3` publishes a stable release. After all packages succeed, the publish job uses GitHub’s built-in token to create the release with generated notes, the five archives and `SHA256SUMS`. Only this job has write permission. Keep tag creation restricted to trusted maintainers. No personal access token or OIDC credentials are needed.
 
 ## Tests
 

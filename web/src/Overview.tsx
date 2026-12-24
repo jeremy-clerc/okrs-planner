@@ -1,4 +1,11 @@
-import { ArrowDownCircle, ChevronRight, CircleHelp, Info, SlidersHorizontal } from 'lucide-react'
+import {
+  ArrowDownCircle,
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  Info,
+  SlidersHorizontal,
+} from 'lucide-react'
 import type { Plan, Summary } from './planning'
 import { Avatar } from './ui'
 import { sprints, displayAmount } from './planning'
@@ -32,6 +39,8 @@ export function Overview({
   capacity: () => void
   help: () => void
 }) {
+  const over = s.remaining < 0
+  const balance = displayAmount(Math.abs(s.remaining))
   return (
     <section className="overview">
       <article className="panel capacity">
@@ -56,10 +65,13 @@ export function Overview({
         <div className="spread row meter-title">
           <span>
             <b>{displayAmount(s.used)}</b> <span className="slash">/</span>{' '}
-            <strong>{displayAmount(s.total)}</strong> sprints
+            <strong>{displayAmount(s.total)}</strong> <span className="meter-unit">sprints used</span>
           </span>
-          <span className={s.remaining < 0 ? 'negative' : ''}>
-            {s.remaining < 0 ? sprints(-s.remaining) + ' over' : s.percent + '% allocated'}
+          <span className={`balance ${over ? 'negative' : s.remaining ? 'positive' : ''}`} role="status">
+            <b>{balance === 0 && s.remaining !== 0 ? '<0.01' : balance}</b>{' '}
+            <span className="meter-unit">
+              {balance === 1 ? 'sprint' : 'sprints'} {over ? 'over capacity' : 'available'}
+            </span>
           </span>
         </div>
         <Meter stats={s} />
@@ -76,13 +88,7 @@ export function Overview({
             <i className="meter-blocked" />
             Blocked time <strong>{displayAmount(s.blocked)}</strong>
           </span>
-          <span>
-            <i />
-            {s.remaining < 0 ? 'Over capacity' : 'Available'}{' '}
-            <strong className={s.remaining < 0 ? 'negative' : ''}>
-              {displayAmount(Math.abs(s.remaining))}
-            </strong>
-          </span>
+          {s.total > 0 && <span className="allocation">{s.percent}% allocated</span>}
         </div>
       </article>
       <article className="panel coverage">
@@ -91,7 +97,7 @@ export function Overview({
           <b>{s.count}</b> <span>of</span> <b>{plan.objectives.length}</b>
         </div>
         <p>objectives fit this quarter</p>
-        {s.remaining < 0 ? (
+        {over ? (
           <div className="below-label negative">
             <CircleHelp size={16} />
             {s.blocked > s.total ? 'Blocked time exceeds capacity' : 'Reservations exceed capacity'}
@@ -105,9 +111,11 @@ export function Overview({
           <button className="text-button" onClick={capacity}>
             <SlidersHorizontal size={15} /> Set capacity
           </button>
-        ) : (
-          <div className="below-label positive">{sprints(s.remaining)} available</div>
-        )}
+        ) : plan.objectives.length > 0 ? (
+          <div className="below-label positive">
+            <CircleCheck size={16} /> All objectives fit
+          </div>
+        ) : null}
       </article>
     </section>
   )

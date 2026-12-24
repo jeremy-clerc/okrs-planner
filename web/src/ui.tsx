@@ -21,7 +21,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { quarterLabel, type TeamRef } from './planning'
+import { quarterLabel, type Objective, type TeamRef } from './planning'
 
 type Child = { children: ReactNode }
 export type Close = { onClose: () => void }
@@ -44,6 +44,20 @@ export function ObjectiveIcon({ name }: { name: string }) {
     <span className={'objective-icon ' + icon.id}>
       <icon.shape size={18} />
     </span>
+  )
+}
+
+export function ObjectiveDescription({ item }: { item: Objective }) {
+  if (!item.description) return null
+  return (
+    <details className="objective-description">
+      <summary aria-label={'Description for ' + item.title}>
+        <ChevronDown size={15} />
+        <span>{item.description}</span>
+        <strong>Description</strong>
+      </summary>
+      <div>{item.description}</div>
+    </details>
   )
 }
 

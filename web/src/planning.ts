@@ -14,7 +14,7 @@ export function roundedMean(estimates: number[]) {
   return Math.max(1, Math.round(sum / (50 * estimates.length))) / 2
 }
 
-export type Objective = Sizing & { jira: string; icon: string }
+export type Objective = Sizing & { jira: string; icon: string; description?: string }
 export type Decision = 'pending' | 'accepted' | 'refused'
 export type Dependency = Sizing & { from: string; status: Decision }
 export type TimeBlock = { name: string; unit: 'people' | 'percent' | 'sprints'; amount: number }
@@ -193,7 +193,16 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
       stats.backlog,
     ],
     [],
-    ['Priority', 'Objective', 'Size (sprints)', 'Status', 'Jira', 'Rounded average', 'Manual override'],
+    [
+      'Priority',
+      'Objective',
+      'Size (sprints)',
+      'Status',
+      'Jira',
+      'Rounded average',
+      'Manual override',
+      'Description',
+    ],
     ...plan.objectives.map((o, i) => [
       i + 1,
       o.title,
@@ -202,6 +211,7 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
       o.jira,
       roundedMean(Object.values(o.estimates ?? {})) ?? '',
       o.override ?? '',
+      o.description ?? '',
     ]),
     [],
     [

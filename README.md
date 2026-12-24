@@ -55,8 +55,10 @@ For frontend development, run `go run .` on port 3000 and `npm run dev --prefix 
 2. Open **Team capacity**. Review the quarter length and add people with a capacity from 0 to 1 and their holiday weeks. A new quarter copies the most recent preceding roster, or the earliest saved roster if none precedes it. It starts with no holidays, dependencies, objectives or rankings. The first save creates an independent snapshot.
 3. Open **Blocked time** in Planner or Team capacity to adjust reservations.
 4. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
-5. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints and optionally paste a full Jira issue URL. The link opens Jira in a new tab. No Jira credentials are required and no issue data is synchronized.
+5. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints. An optional plain-text description (up to 4,000 characters) lets you draft the scope and success criteria before creating a Jira issue. Expand the preview in the objective pool, rankings or estimates to read it. Search and CSV exports include descriptions. If you add a Jira URL, the link opens in a new tab. No Jira credentials are required and no issue data is synchronized.
 6. Use **Rank objectives** to build a team proposal, then **Apply to plan** to use it. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
+
+**Team capacity** shows how many sprints are used and how many remain after blocked time, accepted dependencies and objectives in the plan. A red number shows how far reservations exceed capacity.
 
 ### Calendar dates and sprint count
 

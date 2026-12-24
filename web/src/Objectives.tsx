@@ -34,7 +34,7 @@ import {
 } from 'lucide-react'
 import { jiraKey, sprints, type Objective, type Summary } from './planning'
 import { SizeButton } from './Sizing'
-import { Menu, ObjectiveIcon } from './ui'
+import { Menu, ObjectiveDescription, ObjectiveIcon } from './ui'
 
 function Jira({ url }: { url: string }) {
   if (!url) return <span className="muted">—</span>
@@ -116,6 +116,7 @@ function ObjectiveRow({
           <ObjectiveIcon name={item.icon} />
           {item.title}
         </button>
+        <ObjectiveDescription item={item} />
       </div>
       <div role="cell" className="jira-cell">
         <Jira url={item.jira} />
@@ -208,13 +209,17 @@ export function Objectives({
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
-  const filtered = filter !== filters[0] || !!query.trim()
+  const search = query.trim().toLowerCase()
+  const filtered = filter !== filters[0] || !!search
   const visible = items
     .map((item, index) => ({ item, index }))
     .filter(
       ({ item, index }) =>
         (filter === filters[0] || (filter === filters[1]) === index < stats.count) &&
-        (item.title + ' ' + item.jira).toLowerCase().includes(query.trim().toLowerCase()),
+        (!search ||
+          [item.title, item.jira, item.description].some((text) =>
+            text?.toLowerCase().includes(search),
+          )),
     )
   function move(from: number, to: number) {
     if (!busy && from !== to && from >= 0 && to >= 0) reorder(arrayMove(items, from, to))

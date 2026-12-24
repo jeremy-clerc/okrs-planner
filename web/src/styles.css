@@ -24,6 +24,7 @@ p {
 }
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -52,6 +53,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+summary:focus-visible,
 a:focus-visible {
   outline: 3px solid #90b3ff;
   outline-offset: 2px;
@@ -417,6 +419,8 @@ main {
 .meter-title {
   margin-top: 19px;
   align-items: baseline;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   color: #617089;
   font-size: 14px;
   font-weight: 480;
@@ -441,10 +445,13 @@ main {
   font-weight: 420;
   margin: 0 2px;
 }
-.meter-title > span:last-child {
-  font-size: 13px;
+.balance {
+  margin-left: auto;
+  text-align: right;
   font-weight: 550;
-  color: #55637c;
+}
+.balance b {
+  color: inherit;
 }
 .meter {
   position: relative;
@@ -485,8 +492,9 @@ main {
   width: 10px;
   border-radius: 3px;
 }
-.legend i:not([class]) {
-  background: #e0e6f0;
+.legend .allocation {
+  margin-left: auto;
+  font-weight: 550;
 }
 .legend strong {
   font-weight: 640;
@@ -576,12 +584,13 @@ main {
   width: 20px;
   height: 20px;
 }
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: #8b96aa;
   font-weight: 415;
 }
 .search:focus-within,
-.fields :is(input, select):focus {
+.fields :is(input, textarea, select):focus {
   border-color: #8faaff;
   box-shadow: 0 0 0 3px #3869f212;
   outline: 0;
@@ -680,6 +689,53 @@ input::placeholder {
 .item-title:hover,
 .size-cell button:hover {
   color: var(--blue);
+}
+.title-cell {
+  min-width: 0;
+}
+.title-cell .objective-description {
+  margin-left: 44px;
+}
+.objective-description {
+  color: #53617a;
+  font-size: 13px;
+  font-weight: 430;
+  line-height: 1.55;
+}
+.objective-description summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.objective-description summary::-webkit-details-marker {
+  display: none;
+}
+.objective-description summary:hover,
+.objective-description[open] summary {
+  color: var(--blue);
+}
+.objective-description summary svg {
+  flex-shrink: 0;
+}
+.objective-description summary span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.objective-description:not([open]) strong,
+.objective-description[open] summary span {
+  display: none;
+}
+.objective-description[open] svg {
+  transform: rotate(180deg);
+}
+.objective-description div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 3px 0 5px;
 }
 .objective-icon {
   display: inline-grid;
@@ -1027,6 +1083,7 @@ dialog::backdrop {
   min-width: 0;
 }
 .fields input,
+.fields textarea,
 .fields select {
   width: 100%;
   height: 40px;
@@ -1037,6 +1094,13 @@ dialog::backdrop {
   border-radius: 7px;
   font-weight: 430;
   font-size: 14px;
+}
+.fields textarea {
+  height: auto;
+  min-height: 78px;
+  resize: vertical;
+  line-height: 1.5;
+  padding-block: 9px;
 }
 .fields small {
   font-size: 12px;
@@ -1249,6 +1313,9 @@ dialog::backdrop {
   .item-title {
     gap: 8px;
   }
+  .title-cell .objective-description {
+    margin-left: 40px;
+  }
   main {
     padding-top: 26px;
   }
@@ -1264,6 +1331,13 @@ dialog::backdrop {
   .details b,
   .setting {
     font-size: 21px;
+  }
+}
+@media (min-width: 701px) {
+  .item:has(.objective-description[open]) > [role='cell'] {
+    align-self: start;
+    align-content: center;
+    min-height: 34px;
   }
 }
 @media (max-width: 700px) {
@@ -1363,6 +1437,9 @@ dialog::backdrop {
   }
   .title-cell .item-title {
     font-size: 14px;
+  }
+  .title-cell .objective-description {
+    margin-left: 0;
   }
   .cutoff {
     font-size: 11px;
@@ -1525,7 +1602,9 @@ dialog::backdrop {
   .meter-title strong {
     font-size: 17px;
   }
-  .meter-title span:last-child {
+  .meter-unit {
+    display: block;
+    margin-top: 3px;
     font-size: 12px;
   }
   .legend {
@@ -1572,6 +1651,7 @@ dialog::backdrop {
     padding-right: 17px;
   }
   .fields input,
+  .fields textarea,
   .fields select {
     font-size: 16px;
   }
@@ -1865,9 +1945,10 @@ dialog:has(.rank-tabs) {
 }
 .rank-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   width: 100%;
-  gap: 10px;
+  column-gap: 10px;
   border-top: 1px solid #edf0f6;
   min-height: 51px;
   font-size: 13px;
@@ -1883,6 +1964,7 @@ dialog:has(.rank-tabs) {
   box-shadow: 0 3px 18px #16386624;
 }
 .rank-title {
+  min-width: 0;
   font-weight: 550;
   flex: 1;
   overflow-wrap: anywhere;
@@ -1915,6 +1997,17 @@ dialog:has(.rank-tabs) {
   min-width: 17px;
   text-align: center;
   color: #586b88;
+}
+.add-pick {
+  width: 100%;
+  min-height: 36px;
+  gap: inherit;
+  text-align: left;
+}
+.rank-row .objective-description {
+  flex-basis: 100%;
+  min-width: 0;
+  padding-left: 38px;
 }
 .add-pick:hover {
   background: #f7faff;
@@ -1960,11 +2053,16 @@ dialog:has(.rank-tabs) {
     column-gap: 16px;
   }
 }
-@media (min-width: 841px) and (max-width: 953px) {
+@media (min-width: 841px) and (max-width: 953px), (max-width: 585px) {
   .legend {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
+  .legend .allocation {
+    margin-left: 0;
+  }
+}
+@media (min-width: 841px) and (max-width: 953px) {
   .pool-heading {
     gap: 10px;
   }
@@ -2032,11 +2130,14 @@ dialog:has(.rank-tabs) {
     padding: 0 15px 12px;
   }
   .rank-row {
-    gap: 6px;
+    column-gap: 6px;
   }
   .rank-row .objective-icon,
   .rank-row .rank-size {
     display: none;
+  }
+  .rank-row .objective-description {
+    padding-left: 0;
   }
   .rank-controls .icon-button {
     width: 28px;
@@ -2049,8 +2150,6 @@ dialog:has(.rank-tabs) {
 }
 @media (max-width: 585px) {
   .legend {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: 8px 14px;
   }
   .legend span {

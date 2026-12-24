@@ -50,8 +50,9 @@ type Objective struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Sizing
-	Jira string `json:"jira"`
-	Icon string `json:"icon"`
+	Jira        string `json:"jira"`
+	Icon        string `json:"icon"`
+	Description string `json:"description,omitempty"`
 }
 
 type Dependency struct {
@@ -67,6 +68,12 @@ var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 func validText(text string, max int) bool {
 	return text != "" && strings.TrimSpace(text) == text && utf8.RuneCountInString(text) <= max && strings.IndexFunc(text, unicode.IsControl) < 0
+}
+
+func validDescription(text string) bool {
+	return utf8.RuneCountInString(text) <= 4000 && strings.IndexFunc(text, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
+	}) < 0
 }
 
 func validNumber(n, min, max float64) bool {
@@ -117,6 +124,9 @@ func (p Plan) validate() error {
 		}
 	}
 	for _, o := range p.Objectives {
+		if !validDescription(o.Description) {
+			return errors.New("Use up to 4,000 characters of plain text for the objective description.")
+		}
 		if !checkID(o.ID) || !validText(o.Title, 180) || !validNumber(o.Size, 0.01, 10000) || !validLink(o.Jira) || !identifier.MatchString(o.Icon) {
 			return errors.New("Check objective titles, positive sprint sizes and Jira URLs.")
 		}
@@ -142,14 +152,20 @@ func sampleTeam(now time.Time) Team {
 				{"m4", "Nina Patel", 1, 0}, {"m5", "Jordan Kim", 0.75, 0}, {"m6", "Theo Rossi", 0.5, 0},
 			},
 			Objectives: []Objective{
-				{"o1", "Launch self-service onboarding", Sizing{Size: 6}, "https://example.atlassian.net/browse/PLAT-142", "rocket"},
-				{"o2", "Reduce API latency by 40%", Sizing{Size: 4}, "https://example.atlassian.net/browse/PLAT-138", "gauge"},
-				{"o3", "Enable SSO for enterprise customers", Sizing{Size: 5}, "https://example.atlassian.net/browse/PLAT-151", "shield"},
-				{"o4", "Improve analytics dashboard", Sizing{Size: 3}, "https://example.atlassian.net/browse/PLAT-127", "chart"},
-				{"o5", "Automate deployment pipelines", Sizing{Size: 4}, "https://example.atlassian.net/browse/PLAT-156", "workflow"},
-				{"o6", "Migrate legacy billing service", Sizing{Size: 5}, "https://example.atlassian.net/browse/PLAT-162", "database"},
-				{"o7", "Build developer documentation hub", Sizing{Size: 4}, "", "book"},
-				{"o8", "Add AI-powered search", Sizing{Size: 3}, "https://example.atlassian.net/browse/PLAT-169", "sparkles"},
+				{
+					ID: "o1", Title: "Launch self-service onboarding", Sizing: Sizing{Size: 6}, Jira: "https://example.atlassian.net/browse/PLAT-142", Icon: "rocket",
+					Description: "Let new teams create a workspace and invite teammates without a support ticket.\nTarget 80% of new teams completing setup in their first session.",
+				},
+				{
+					ID: "o2", Title: "Reduce API latency by 40%", Sizing: Sizing{Size: 4}, Jira: "https://example.atlassian.net/browse/PLAT-138", Icon: "gauge",
+					Description: "Bring p95 response time on the busiest API endpoints from 500 ms to 300 ms under peak traffic.",
+				},
+				{ID: "o3", Title: "Enable SSO for enterprise customers", Sizing: Sizing{Size: 5}, Jira: "https://example.atlassian.net/browse/PLAT-151", Icon: "shield"},
+				{ID: "o4", Title: "Improve analytics dashboard", Sizing: Sizing{Size: 3}, Jira: "https://example.atlassian.net/browse/PLAT-127", Icon: "chart"},
+				{ID: "o5", Title: "Automate deployment pipelines", Sizing: Sizing{Size: 4}, Jira: "https://example.atlassian.net/browse/PLAT-156", Icon: "workflow"},
+				{ID: "o6", Title: "Migrate legacy billing service", Sizing: Sizing{Size: 5}, Jira: "https://example.atlassian.net/browse/PLAT-162", Icon: "database"},
+				{ID: "o7", Title: "Build developer documentation hub", Sizing: Sizing{Size: 4}, Jira: "", Icon: "book"},
+				{ID: "o8", Title: "Add AI-powered search", Sizing: Sizing{Size: 3}, Jira: "https://example.atlassian.net/browse/PLAT-169", Icon: "sparkles"},
 			},
 			Dependencies: []Dependency{
 				{"d1", "Expose customer events API", "Growth", Sizing{Size: 3}, "accepted"},

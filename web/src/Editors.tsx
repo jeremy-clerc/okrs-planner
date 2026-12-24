@@ -2,7 +2,7 @@ import type { Account } from './api'
 import { useState } from 'react'
 import { PeriodEditor } from './PeriodEditor'
 import { SizingFields, sizingChange } from './Sizing'
-import { Dialog, Form, field, icons, ObjectiveIcon, type Close } from './ui'
+import { Dialog, Form, field, icons, ObjectiveDescription, ObjectiveIcon, type Close } from './ui'
 import {
   quarterLabel,
   holidayLimit,
@@ -11,7 +11,6 @@ import {
   type Objective,
   type Dependency,
   type Plan,
-  type Sizing,
   type SizingEdit,
 } from './planning'
 
@@ -23,7 +22,7 @@ function newID() {
 
 export type Editor =
   | { kind: 'objective'; item?: Objective }
-  | { kind: 'estimate'; item: Sizing }
+  | { kind: 'estimate'; item: Objective | Dependency }
   | { kind: 'member'; item?: Member }
   | { kind: 'dependency'; item?: Dependency }
   | { kind: 'length' }
@@ -68,6 +67,7 @@ function ObjectiveEditor({
     const value = {
       id: initial?.id ?? newID(),
       title: field(form, 'title'),
+      description: field(form, 'description'),
       size: item?.size ?? Number(field(form, 'size')),
       jira: field(form, 'jira'),
       icon,
@@ -110,6 +110,19 @@ function ObjectiveEditor({
             pattern=".*\S.*"
             defaultValue={initial?.title}
             placeholder="What do you want to achieve?"
+          />
+        </label>
+        <label>
+          <span>
+            Description <small>(optional)</small>
+          </span>
+          <textarea
+            key={'d' + copy}
+            name="description"
+            rows={3}
+            maxLength={4000}
+            defaultValue={initial?.description}
+            placeholder="What should change, and how will you measure success?"
           />
         </label>
         <div className="icon-field">
@@ -185,7 +198,10 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
             }}
           >
             {error}
-            <h3 className="estimate-title">{item.title}</h3>
+            <div>
+              <h3 className="estimate-title">{item.title}</h3>
+              {'description' in item && <ObjectiveDescription item={item} />}
+            </div>
             <SizingFields item={item} account={account} names={plan.names} standalone />
           </Form>
         </Dialog>

@@ -17,7 +17,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { summarize, teamProposal, sprints, type Objective, type Plan } from './planning'
-import { Dialog, ObjectiveIcon, type Close } from './ui'
+import { Dialog, ObjectiveDescription, ObjectiveIcon, type Close } from './ui'
 
 type PickProps = {
   item: Objective
@@ -68,6 +68,7 @@ function Pick({ item, index, last, move, remove }: PickProps) {
           <X size={16} />
         </button>
       </div>
+      <ObjectiveDescription item={item} />
     </div>
   )
 }
@@ -173,17 +174,19 @@ export function RankingDialog({
                   </button>
                 </div>
                 {remaining.map((item) => (
-                  <button
-                    key={item.id}
-                    className="rank-row add-pick"
-                    aria-label={'Rank ' + item.title}
-                    onClick={() => setDraft([...draft, item.id])}
-                  >
-                    <ObjectiveIcon name={item.icon} />
-                    <span className="rank-title">{item.title}</span>
-                    <span className="rank-size">{sprints(item.size)}</span>
-                    <Plus size={17} />
-                  </button>
+                  <div key={item.id} className="rank-row">
+                    <button
+                      className="add-pick"
+                      aria-label={'Rank ' + item.title}
+                      onClick={() => setDraft([...draft, item.id])}
+                    >
+                      <ObjectiveIcon name={item.icon} />
+                      <span className="rank-title">{item.title}</span>
+                      <span className="rank-size">{sprints(item.size)}</span>
+                      <Plus size={17} />
+                    </button>
+                    <ObjectiveDescription item={item} />
+                  </div>
                 ))}
               </>
             )}
@@ -243,6 +246,7 @@ export function RankingDialog({
                           </>
                         )}
                       </span>
+                      <ObjectiveDescription item={item} />
                     </div>
                   </div>
                 ))}

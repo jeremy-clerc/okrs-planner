@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,6 +67,8 @@ func testAPI(t *testing.T, dsn string) {
 	path := "/api/teams/" + a.ID
 	sample := sampleTeam(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	plan := sample.Plans["2026-Q1"]
+	plan.Objectives[0].Description = "First quarter scope"
+	plan.Objectives[1].Description = "Draft"
 	change := map[string]any{"revision": a.Revision, "quarter": "2026-Q1", "plan": plan}
 	call(t, h, nil, "PATCH", path, change, 401)
 	b := decodeTeam(t, call(t, h, bob, "PATCH", path, change, 200))
@@ -76,11 +79,19 @@ func testAPI(t *testing.T, dsn string) {
 	change["revision"] = b.Revision
 	change["quarter"] = "2026-Q2"
 	plan.Objectives = plan.Objectives[:2]
+	const description = "Make setup easier.\n\nTrack the “first workspace” event.\n\tTarget 80%."
+	plan.Objectives[0].Description = description
+	plan.Objectives[0].Jira = ""
+	plan.Objectives[1].Description = ""
 	change["plan"] = plan
 	call(t, h, alice, "PATCH", path, change, 200)
 	saved := decodeTeam(t, call(t, h, nil, "GET", path, nil, 200))
 	if len(saved.Plans["2026-Q1"].Objectives) != 8 || len(saved.Plans["2026-Q2"].Objectives) != 2 || saved.UpdatedBy != "Alice" {
 		t.Fatal(saved)
+	}
+	q1, q2 := saved.Plans["2026-Q1"].Objectives, saved.Plans["2026-Q2"].Objectives
+	if q2[0].Description != description || q2[1].Description != "" || q1[0].Description != "First quarter scope" || q1[1].Description != "Draft" {
+		t.Fatal("objective descriptions should be independent across quarters", q1, q2)
 	}
 	testEstimates(t, h, path, saved, alice, bob)
 	testRankings(t, h, path, alice, bob)
@@ -138,6 +149,8 @@ func TestValidatePlan(t *testing.T) {
 		"too much precision":  func(p *Plan) { p.Members[0].Capacity = 0.105 },
 		"excess holidays":     func(p *Plan) { p.Members[0].Holidays = 13.15 },
 		"zero size":           func(p *Plan) { p.Objectives[0].Size = 0 },
+		"long description":    func(p *Plan) { p.Objectives[0].Description = strings.Repeat("a", 4001) },
+		"control character":   func(p *Plan) { p.Objectives[0].Description = "before\x00after" },
 		"non-web link":        func(p *Plan) { p.Objectives[0].Jira = "javascript:alert(1)" },
 		"duplicate id":        func(p *Plan) { p.Objectives[1].ID = p.Objectives[0].ID },
 		"negative dependency": func(p *Plan) { p.Dependencies[0].Size = -1 },

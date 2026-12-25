@@ -17,8 +17,8 @@ func TestSizingRounding(t *testing.T) {
 		if err := s.apply(SizingEdit{Estimate: &tc.b}, "B"); err != nil {
 			t.Fatal(err)
 		}
-		if s.Size != tc.want {
-			t.Errorf("%v and %v gave %v, want %v", tc.a, tc.b, s.Size, tc.want)
+		if s.Size == nil || *s.Size != tc.want {
+			t.Errorf("%v and %v gave %v, want %v", tc.a, tc.b, s, tc.want)
 		}
 	}
 }
@@ -42,31 +42,32 @@ func testEstimates(t *testing.T, h http.Handler, path string, team Team, alice, 
 	// A second estimator can submit from the same revision.
 	team = change(bob, revision, map[string]any{"id": "o1", "estimate": 4.5}, 200)
 	s := objective(team)
-	if s.Size != 4 || len(s.Estimates) != 2 || s.Estimates["Alice"] != 3 || s.Estimates["Böb"] != 4.5 {
+	if s.Size == nil || *s.Size != 4 || len(s.Estimates) != 2 || s.Estimates["Alice"] != 3 || s.Estimates["Böb"] != 4.5 {
 		t.Fatal(s)
 	}
 	change(alice, revision, map[string]any{"id": "o1", "override": 10}, 409)
 	team = change(alice, team.Revision, map[string]any{"id": "o1", "override": 2.75}, 200)
 	team = change(bob, revision, map[string]any{"id": "o1", "estimate": 7}, 200)
-	if s = objective(team); s.Size != 2.75 || len(s.Estimates) != 2 || s.Estimates["Böb"] != 7 {
+	if s = objective(team); s.Size == nil || *s.Size != 2.75 || len(s.Estimates) != 2 || s.Estimates["Böb"] != 7 {
 		t.Fatal(s)
 	}
 	// A full plan edit must not tamper with estimates or the effective size.
 	p := team.Plans["2026-Q1"]
-	p.Objectives[0].Sizing = Sizing{Size: 100, Estimates: map[string]float64{"Other": 200}}
+	p.Objectives[0].Sizing = sized(100)
+	p.Objectives[0].Estimates = map[string]float64{"Other": 200}
 	team = decodeTeam(t, call(t, h, alice, "PATCH", path, map[string]any{"revision": team.Revision, "quarter": "2026-Q1", "plan": p}, 200))
-	if s = objective(team); s.Size != 2.75 || s.Estimates["Böb"] != 7 || len(s.Estimates) != 2 {
+	if s = objective(team); s.Size == nil || *s.Size != 2.75 || s.Estimates["Böb"] != 7 || len(s.Estimates) != 2 {
 		t.Fatal(s)
 	}
 	team = change(bob, team.Revision, map[string]any{"id": "o1", "clearOverride": true}, 200)
-	if s = objective(team); s.Size != 5 || s.Override != nil {
+	if s = objective(team); s.Size == nil || *s.Size != 5 || s.Override != nil {
 		t.Fatal(s)
 	}
-	if team.Plans["2026-Q2"].Objectives[0].Size != 6 {
+	if size := team.Plans["2026-Q2"].Objectives[0].Size; size == nil || *size != 6 {
 		t.Fatal("unrelated quarter changed")
 	}
 	team = change(alice, team.Revision, map[string]any{"id": "d1", "estimate": 4.5}, 200)
-	if team.Plans["2026-Q1"].Dependencies[0].Size != 4 {
+	if size := team.Plans["2026-Q1"].Dependencies[0].Size; size == nil || *size != 4 {
 		t.Fatal("expected dependency average to round up")
 	}
 }

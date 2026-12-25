@@ -49,7 +49,7 @@ func testIdeas(t *testing.T, h http.Handler, alice, bob *http.Cookie) {
 	if len(read().Ideas) != 1 {
 		t.Fatal("lost idea on invalid promotion")
 	}
-	p.Objectives = []Objective{{ID: id, Title: create.Title, Description: create.Description, Jira: create.Jira, Icon: "target", Sizing: Sizing{Size: 2.5}}}
+	p.Objectives = []Objective{{ID: id, Title: create.Title, Description: create.Description, Jira: create.Jira, Icon: "target", Sizing: sized(2.5)}}
 	promote["plan"] = p
 	more := change(bob, updated.Revision, IdeaEdit{Action: "create", Title: "Another idea"}, 200)
 	call(t, h, alice, "PATCH", path, promote, 409)
@@ -75,6 +75,39 @@ func testIdeas(t *testing.T, h http.Handler, alice, bob *http.Cookie) {
 	if len(end.Ideas) != 0 || len(end.Plans[quarter].Objectives) != 1 {
 		t.Fatal("removal changed the plan", end)
 	}
+
+	// Mixed batches must not manufacture a zero vote for the person moving an idea.
+	first := change(alice, end.Revision, IdeaEdit{Action: "create", Title: "Decide later"}, 200)
+	batch := change(alice, first.Revision, IdeaEdit{Action: "create", Title: "Scoped work"}, 200)
+	pending, scoped := batch.Ideas[0], batch.Ideas[1]
+	plan := batch.Plans[quarter]
+	plan.Objectives = append(plan.Objectives,
+		Objective{ID: pending.ID, Title: pending.Title, Icon: "target"},
+		Objective{ID: scoped.ID, Title: scoped.Title, Icon: "target", Sizing: sized(3.2)})
+	move := map[string]any{"quarter": quarter, "plan": plan, "revision": batch.Revision, "promoteIdeas": []string{pending.ID, scoped.ID}}
+	call(t, h, alice, "PATCH", path, move, 200)
+	after := read()
+	items := after.Plans[quarter].Objectives
+	if len(after.Ideas) != 0 || len(items) != 3 || items[1].Size != nil || len(items[1].Estimates) != 0 || items[1].Override != nil ||
+		items[2].Size == nil || *items[2].Size != 3 || items[2].Estimates["Alice"] != 3.2 {
+		t.Fatal("mixed batch", after)
+	}
+	// A normal whole-plan edit keeps the objective unsized until someone votes.
+	items[1].Title = "Ready to estimate"
+	edit := map[string]any{"quarter": quarter, "plan": after.Plans[quarter], "revision": after.Revision}
+	call(t, h, alice, "PATCH", path, edit, 200)
+	if read().Plans[quarter].Objectives[1].Size != nil {
+		t.Fatal("edit assigned a size")
+	}
+	vote := map[string]any{"quarter": quarter, "sizing": map[string]any{"id": pending.ID, "estimate": 0}}
+	call(t, h, bob, "PATCH", path, vote, 400)
+	vote["sizing"] = map[string]any{"id": pending.ID, "estimate": 2.25}
+	call(t, h, bob, "PATCH", path, vote, 200)
+	later := read().Plans[quarter].Objectives[1]
+	if later.Size == nil || *later.Size != 2.5 || len(later.Estimates) != 1 || later.Estimates["Böb"] != 2.25 {
+		t.Fatal("first estimate after promotion", later)
+	}
+
 }
 
 func TestIdeasUpgradeSQLite(t *testing.T) {

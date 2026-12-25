@@ -149,12 +149,13 @@ func TestValidatePlan(t *testing.T) {
 		"excess capacity":     func(p *Plan) { p.Members[0].Capacity = 1.1 },
 		"too much precision":  func(p *Plan) { p.Members[0].Capacity = 0.105 },
 		"excess holidays":     func(p *Plan) { p.Members[0].Holidays = 13.15 },
-		"zero size":           func(p *Plan) { p.Objectives[0].Size = 0 },
+		"zero size":           func(p *Plan) { p.Objectives[0].Sizing = sized(0) },
 		"long description":    func(p *Plan) { p.Objectives[0].Description = strings.Repeat("a", 4001) },
 		"control character":   func(p *Plan) { p.Objectives[0].Description = "before\x00after" },
 		"non-web link":        func(p *Plan) { p.Objectives[0].Jira = "javascript:alert(1)" },
 		"duplicate id":        func(p *Plan) { p.Objectives[1].ID = p.Objectives[0].ID },
-		"negative dependency": func(p *Plan) { p.Dependencies[0].Size = -1 },
+		"unsized dependency":  func(p *Plan) { p.Dependencies[0].Size = nil },
+		"negative dependency": func(p *Plan) { p.Dependencies[0].Sizing = sized(-1) },
 		"unknown decision":    func(p *Plan) { p.Dependencies[0].Status = "other" },
 	}
 	for name, change := range invalid {

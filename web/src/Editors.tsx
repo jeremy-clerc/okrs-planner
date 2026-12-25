@@ -114,17 +114,19 @@ function ObjectiveEditor({
     }
   const initial = item ?? pool.get(copy)?.objective
   function saveObjective(form: FormData) {
+    const id = initial?.id ?? idea?.id ?? newID()
+    const sizing = sizingChange(form, id, item)
     const value = {
-      id: initial?.id ?? idea?.id ?? newID(),
+      id,
       title: field(form, 'title'),
       description: field(form, 'description'),
-      size: item?.size ?? Number(field(form, 'size')),
+      size: item?.size ?? sizing?.estimate,
       jira: field(form, 'jira'),
       icon,
     }
     const objectives = plan.objectives.filter((o) => o.id !== value.id)
     objectives.splice(Number(field(form, 'rank')) - 1, 0, value)
-    save({ objectives }, sizingChange(form, value.id, item))
+    save({ objectives }, sizing)
   }
   return (
     <Dialog
@@ -137,12 +139,7 @@ function ObjectiveEditor({
         onSave={saveObjective}
       >
         {error}
-        {idea && (
-          <p>
-            Set an estimate and priority. Saving moves this idea out of the team pool and into{' '}
-            {quarterLabel(quarter)}.
-          </p>
-        )}
+        {idea && <p>Choose a priority for {quarterLabel(quarter)}. You can estimate later.</p>}
         {!!pool.size && (
           <label>
             Start from
@@ -183,6 +180,7 @@ function ObjectiveEditor({
         </div>
         <SizingFields
           key={'s' + copy}
+          allowUnsized={item?.size == null}
           item={item}
           initial={item ? undefined : initial?.size}
           account={account}

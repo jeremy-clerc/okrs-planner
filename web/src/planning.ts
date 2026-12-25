@@ -2,7 +2,7 @@ export type Member = { id: string; name: string; capacity: number; holidays: num
 export type Sizing = {
   id: string
   title: string
-  size: number
+  size?: number
   estimates?: Record<string, number>
   override?: number
 }
@@ -16,7 +16,7 @@ export function roundedMean(estimates: number[]) {
 
 export type Objective = Sizing & { jira: string; icon: string; description?: string }
 export type Decision = 'pending' | 'accepted' | 'refused'
-export type Dependency = Sizing & { from: string; status: Decision }
+export type Dependency = Sizing & { size: number; from: string; status: Decision }
 export type TimeBlock = { name: string; unit: 'people' | 'percent' | 'sprints'; amount: number }
 export function defaultBlocks(): TimeBlock[] {
   return [
@@ -142,6 +142,8 @@ export function blockCost(block: TimeBlock, total: number, sprintCount: number) 
   return Math.round(cost / (scale / 100)) / 100
 }
 
+export type ObjectiveStatus = 'In plan' | 'Below the line' | 'Unsized'
+
 export function summarize(plan: Plan) {
   const total = plan.members.reduce((sum, m) => sum + memberTicks(m, plan.sprints), 0)
   const blockCosts = (plan.blocks ?? []).map((block) => blockCost(block, total / scale, plan.sprints))
@@ -153,12 +155,25 @@ export function summarize(plan: Plan) {
   const budget = total - blocked - reserved
   let planned = 0
   let count = 0
-  for (const item of plan.objectives) {
-    if (planned + ticks(item.size) > budget) break
-    planned += ticks(item.size)
+  let backlog = 0
+  let unsized = 0
+  let cutoff = -1
+  // Unsized objectives keep their rank without reserving capacity or counting as a fit.
+  const statuses = plan.objectives.map((item, index): ObjectiveStatus => {
+    if (item.size == null) {
+      unsized++
+      return 'Unsized'
+    }
+    const cost = ticks(item.size)
+    if (cutoff < 0 && planned + cost > budget) cutoff = index
+    if (cutoff >= 0) {
+      backlog += cost
+      return 'Below the line'
+    }
+    planned += cost
     count++
-  }
-  const backlog = plan.objectives.slice(count).reduce((sum, o) => sum + ticks(o.size), 0)
+    return 'In plan'
+  })
   return {
     total: total / scale,
     blockCosts,
@@ -170,7 +185,10 @@ export function summarize(plan: Plan) {
     remaining: (budget - planned) / scale,
     count,
     backlog: backlog / scale,
-    below: plan.objectives.length - count,
+    statuses,
+    cutoff,
+    unsized,
+    below: plan.objectives.length - count - unsized,
     percent: total ? Math.round(((blocked + reserved + planned) * 1000) / total) / 10 : 0,
   }
 }
@@ -224,8 +242,8 @@ export function exportCSV(team: Team, quarter: string, plan: Plan, stats: Summar
     ...plan.objectives.map((o, i) => [
       i + 1,
       o.title,
-      o.size,
-      i < stats.count ? 'In plan' : 'Below the line',
+      o.size ?? '',
+      stats.statuses[i],
       o.jira,
       roundedMean(Object.values(o.estimates ?? {})) ?? '',
       o.override ?? '',

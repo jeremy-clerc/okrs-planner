@@ -609,23 +609,25 @@ function App() {
             <h3>Choose ideas</h3>
             <p>
               Use Ideas to suggest work for any quarter. Select a heart to mark a favorite. The most
-              preferred ideas appear first. Choose Move to objectives to estimate an idea and add it to
-              the selected quarter. Use Select multiple to move several ideas in preference order.
+              preferred ideas appear first. Choose Move to objectives to add an idea to the selected
+              quarter. Use Select multiple to move several ideas in preference order.
             </p>
             <h3>Estimate together</h3>
             <p>
-              Click the sprint size of an objective or dependency to add or change your estimate. Each
-              person counts once. The plan uses the average rounded to the nearest half sprint, with a
-              minimum of 0.5. Override fixes the size while teammates continue estimating. Use average
-              restores the calculation.
+              You can move ideas without estimates. Unsized objectives keep their priority and use no
+              capacity until sized. Click Estimate in the planner to add the first estimate or override
+              the size. Click an existing sprint size to change your estimate. Each person counts once.
+              The plan uses the average rounded to the nearest half sprint, with a minimum of 0.5.
+              Override fixes the size while teammates continue estimating. Use average restores the
+              calculation.
             </p>
             <h3>Prioritize objectives</h3>
             <p>
               Use Rank objectives to save your own favorites. Under Team proposal, Apply to plan makes
               the suggested order the shared priority. Later votes leave it in place. Drag the handles or
               edit the priority number to adjust it. On the keyboard, focus a handle, press Space, use
-              the arrows and press Space again. The first objective that does not fit and everything
-              after it fall below the line.
+              the arrows and press Space again. The first sized objective that does not fit and all
+              lower-priority sized objectives fall below the line.
             </p>
             <h3>Plan another quarter</h3>
             <p>

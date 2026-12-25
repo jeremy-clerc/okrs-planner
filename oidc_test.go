@@ -226,7 +226,7 @@ func TestOIDC(t *testing.T) {
 			renamed := signIn("renamed")
 			changed := estimate(renamed, 3)
 			p := changed.Plans["2026-Q1"]
-			if len(p.Objectives[0].Estimates) != 2 || p.Objectives[0].Size != 3.5 || p.Names[accountID(issuer, "ana")] != "Alex Smith" {
+			if len(p.Objectives[0].Estimates) != 2 || p.Objectives[0].Size == nil || *p.Objectives[0].Size != 3.5 || p.Names[accountID(issuer, "ana")] != "Alex Smith" {
 				t.Fatal(p)
 			}
 			call(t, h, renamed, "PATCH", path, map[string]any{"quarter": "2026-Q1", "ranking": []string{"o2"}}, 200)

@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Ideas belong to the team. Only promotion creates a sized quarterly objective.
+// Ideas belong to the team until promoted to quarterly objectives.
 type Idea struct {
 	ID          string          `json:"id"`
 	Title       string          `json:"title"`

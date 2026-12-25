@@ -182,7 +182,9 @@ export function RankingDialog({
                     >
                       <ObjectiveIcon name={item.icon} />
                       <span className="rank-title">{item.title}</span>
-                      <span className="rank-size">{sprints(item.size)}</span>
+                      <span className={item.size == null ? 'rank-size unsized' : 'rank-size'}>
+                        {item.size == null ? 'Unsized' : sprints(item.size)}
+                      </span>
                       <Plus size={17} />
                     </button>
                     <ObjectiveDescription item={item} />
@@ -218,18 +220,21 @@ export function RankingDialog({
                 <div className="proposal-info">
                   <strong>
                     {stats.count} of {order.length} fit
+                    {stats.unsized > 0 && ' · ' + stats.unsized + ' unsized'}
                   </strong>{' '}
                   · {sprints(Math.abs(stats.remaining))} {stats.remaining < 0 ? 'over capacity' : 'left'}{' '}
                   · {voters.length} {voters.length === 1 ? 'voter' : 'voters'}
                 </div>
                 {proposed.map(({ item, index, points }, i) => (
                   <div key={item.id}>
-                    {i === stats.count && <div className="cutoff">Below the line</div>}
+                    {i === stats.cutoff && <div className="cutoff">Below the line</div>}
                     <div className="rank-row">
                       <b className="rank-number">{i + 1}</b>
                       <ObjectiveIcon name={item.icon} />
                       <span className="rank-title">{item.title}</span>
-                      <span className="rank-size">{sprints(item.size)}</span>
+                      <span className={item.size == null ? 'rank-size unsized' : 'rank-size'}>
+                        {item.size == null ? 'Unsized' : sprints(item.size)}
+                      </span>
                       <strong className="points">
                         {points} {points === 1 ? 'pt' : 'pts'}
                       </strong>

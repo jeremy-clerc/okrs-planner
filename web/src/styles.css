@@ -811,6 +811,15 @@ textarea::placeholder {
   gap: 5px;
   white-space: nowrap;
 }
+.badge.unsized {
+  background: #eef1f7;
+  color: #53617a;
+}
+.estimate-button.add-estimate,
+.estimate-button.add-estimate > svg {
+  color: var(--blue);
+  font-weight: 550;
+}
 .badge .lucide {
   width: 14px;
   height: 14px;
@@ -2133,7 +2142,7 @@ dialog:has(.rank-tabs) {
     column-gap: 6px;
   }
   .rank-row .objective-icon,
-  .rank-row .rank-size {
+  .rank-row .rank-size:not(.unsized) {
     display: none;
   }
   .rank-row .objective-description {

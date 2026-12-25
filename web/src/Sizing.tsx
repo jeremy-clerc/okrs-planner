@@ -14,12 +14,12 @@ export function SizeButton({ item, onClick }: { item: Sizing; onClick: () => voi
   return (
     <button
       type="button"
-      className="estimate-button"
+      className={item.size == null ? 'estimate-button add-estimate' : 'estimate-button'}
       aria-label={'Estimate ' + item.title}
       title={label + ' · View estimates'}
       onClick={onClick}
     >
-      {sprints(item.size)}
+      {item.size == null ? 'Estimate' : sprints(item.size)}
       {item.override ? (
         <small>Manual</small>
       ) : count > 0 ? (
@@ -34,14 +34,19 @@ export function SizeButton({ item, onClick }: { item: Sizing; onClick: () => voi
   )
 }
 
+export function optionalEstimate(form: FormData, name: string) {
+  const value = field(form, name)
+  return value === '' ? undefined : Number(value)
+}
+
 export function sizingChange(form: FormData, id: string, item?: Sizing): SizingEdit | undefined {
-  const estimate = field(form, 'size')
+  const estimate = optionalEstimate(form, 'size')
   const manual = field(form, 'override')
   const change: SizingEdit = { id }
-  if (estimate) change.estimate = Number(estimate)
+  if (estimate != null) change.estimate = estimate
   if (manual && Number(manual) !== item?.override) change.override = Number(manual)
   if (!manual && item?.override != null) change.clearOverride = true
-  return change.estimate || change.override || change.clearOverride ? change : undefined
+  return change.estimate != null || change.override || change.clearOverride ? change : undefined
 }
 
 type Props = {
@@ -51,9 +56,18 @@ type Props = {
   initial?: number
   children?: ReactNode
   standalone?: boolean
+  allowUnsized?: boolean
 }
 
-export function SizingFields({ account, names, item, initial, children, standalone }: Props) {
+export function SizingFields({
+  account,
+  names,
+  item,
+  initial,
+  children,
+  standalone,
+  allowUnsized,
+}: Props) {
   function displayName(id: string) {
     if (id === account.userId) return account.username || 'You'
     return names && Object.hasOwn(names, id) ? names[id] : id
@@ -66,13 +80,14 @@ export function SizingFields({ account, names, item, initial, children, standalo
   if (input && Number(input) > 0) votes.set(account.userId, Number(input))
   const average = roundedMean([...votes.values()])
   const effective = manual ? Number(override) || undefined : (average ?? item?.size)
-  const requireEstimate =
-    !item || own != null || (!manual && (standalone || !!item.override) && !votes.size)
+  const requireEstimate = !item
+    ? !allowUnsized
+    : own != null || (!manual && (standalone || !!item.override) && !votes.size)
   return (
     <div className="sizing">
       <div className={children ? 'pair' : ''}>
         <label>
-          Your estimate (sprints)
+          <span>Your estimate {allowUnsized ? <small>(optional)</small> : '(sprints)'}</span>
           <input
             data-focus={standalone ? '' : undefined}
             name="size"
@@ -80,7 +95,7 @@ export function SizingFields({ account, names, item, initial, children, standalo
             step=".01"
             min=".01"
             max="10000"
-            placeholder="e.g. 3"
+            placeholder={allowUnsized ? 'e.g. 3 sprints' : 'e.g. 3'}
             required={requireEstimate}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -122,7 +137,9 @@ export function SizingFields({ account, names, item, initial, children, standalo
         <p>
           {average
             ? 'Team average rounded to 0.5 · ' + sprints(average)
-            : 'Estimates are averaged and rounded to the nearest half sprint.'}
+            : allowUnsized && effective == null
+              ? 'You can estimate later. Unsized objectives stay out of capacity calculations.'
+              : 'Estimates are averaged and rounded to the nearest half sprint.'}
         </p>
         {votes.size > 0 && (
           <details open={standalone}>

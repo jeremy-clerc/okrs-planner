@@ -105,7 +105,11 @@ export function Overview({
         ) : s.below > 0 ? (
           <div className="below-label">
             <ArrowDownCircle size={16} />
-            {s.below} below the line
+            {s.below} below the line{s.unsized > 0 && ' · ' + s.unsized + ' unsized'}
+          </div>
+        ) : s.unsized > 0 ? (
+          <div className="below-label muted">
+            <CircleHelp size={16} /> {s.unsized} unsized
           </div>
         ) : !s.total ? (
           <button className="text-button" onClick={capacity}>

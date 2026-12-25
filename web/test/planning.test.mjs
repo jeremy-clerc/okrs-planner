@@ -47,6 +47,9 @@ test('accepted work comes first and the first oversized objective sets the cutof
     used: 5,
     remaining: 2.75,
     count: 1,
+    statuses: ['In plan', 'Below the line', 'Below the line'],
+    cutoff: 1,
+    unsized: 0,
     backlog: 3.5,
     below: 2,
     percent: 64.5,
@@ -54,6 +57,38 @@ test('accepted work comes first and the first oversized objective sets the cutof
   const reordered = { ...base, objectives: [base.objectives[0], base.objectives[2], base.objectives[1]] }
   assert.equal(summarize(reordered).count, 2)
   assert.equal(summarize({ ...base, dependencies: [] }).count, 3)
+})
+test('unsized objectives retain priority but do not consume capacity or change the cutoff', () => {
+  const plan = { ...base, objectives: [{}, { size: 4 }, {}, { size: 3 }, {}, { size: 0.5 }] }
+  const stats = summarize(plan)
+  assert.deepEqual(stats.statuses, [
+    'Unsized',
+    'In plan',
+    'Unsized',
+    'Below the line',
+    'Unsized',
+    'Below the line',
+  ])
+  assert.equal(stats.cutoff, 3)
+  assert.equal(stats.count, 1)
+  assert.equal(stats.unsized, 3)
+  assert.equal(stats.below, 2)
+  assert.equal(stats.backlog, 3.5)
+  assert.equal(stats.remaining, 2.75)
+  const updated = summarize({ ...plan, objectives: [{ size: 3 }, ...plan.objectives.slice(1)] })
+  assert.equal(updated.cutoff, 1)
+  assert.equal(updated.remaining, 3.75)
+  assert.equal(updated.below, 3)
+})
+test('an all-unsized pool has no fit, backlog or capacity cutoff', () => {
+  const stats = summarize({ ...base, objectives: [{}, {}] })
+  assert.equal(stats.count, 0)
+  assert.equal(stats.cutoff, -1)
+  assert.equal(stats.below, 0)
+  assert.equal(stats.unsized, 2)
+  assert.equal(stats.backlog, 0)
+  assert.equal(stats.used, 1)
+  assert.equal(stats.remaining, 6.75)
 })
 test('decisions can overcommit the quarter, even without any members', () => {
   const stats = summarize({ ...base, members: [] })

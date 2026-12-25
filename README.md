@@ -66,8 +66,8 @@ The **Pool of ideas** belongs to the team across all quarters. Choose **Add idea
 
 Select the heart beside an idea to prefer it. Each account can prefer any number of ideas once each. Select the heart again to withdraw a preference. Ideas with the most preferences come first, with ties in submission order. **My favorites** filters the list to your picks. Voting leaves capacity and quarterly rankings unchanged.
 
-- **Move to objectives** lets you review the description and Jira link, enter your estimate and choose the priority for one idea.
-- **Select multiple** lets you check several ideas and enter one estimate for each. The planner appends them in preference order. You can reorder them in the planner afterwards.
+- **Move to objectives** lets you review the description and Jira link, choose the priority and optionally enter a sprint estimate.
+- **Select multiple** lets you move several ideas together. Fill in any known estimates and leave the rest blank. The planner appends them in preference order. You can reorder them in the planner afterwards.
 - **Reuse objective** brings an existing objective from another quarter directly into the selected plan. It appears when the team has eligible work to reuse.
 
 Saving a move adds the objectives and removes the selected ideas and their preferences together. Canceling leaves the pool intact. Expand descriptions when reviewing ideas, ranking objectives or estimating work. Objective descriptions also appear in search and CSV exports.
@@ -96,7 +96,9 @@ The planner shows blocked time separately and flags a shortfall if it and accept
 
 ### Estimate together
 
-Click a sprint size in **Planner** or **Dependencies** to open **Sprint estimates**. Enter your own estimate and save. Everyone can see the individual estimates. Each participant has one estimate per item per quarter, and changing your number replaces your previous contribution. A new item uses its creator’s estimate. For a copied objective, the old size is suggested as the new creator’s estimate. The old votes stay in their original quarter. Sample items retain their starting sizes until someone estimates them.
+An objective moved without an estimate appears as **Unsized**. In **Planner**, filter by **Unsized** and click **Estimate** to add the first estimate or set a manual size. Until then, it keeps its priority and stays out of capacity and fit calculations. The CSV export leaves its size blank. Dependencies still require a size.
+
+Click a sprint size in **Planner** or **Dependencies** to open **Sprint estimates**. Enter your own estimate and save. Everyone can see the individual estimates. Each participant has one estimate per item per quarter, and changing your number replaces your previous contribution. The planner records a creator’s estimate only when provided. When you reuse an objective, the planner suggests its previous size if available. The old votes stay in their original quarter. Sample items retain their starting sizes until someone estimates them.
 
 The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. Ties round up, with a minimum of 0.5 for positive work. For example, 3 and 4.5 average to 3.75, so the plan uses 4. Choose **Override** to specify an exact manual size with up to two decimals. Estimates can still change while the override is active. **Use average** restores the latest calculation. Both the capacity cutoff and CSV export use the effective size.
 
@@ -104,7 +106,7 @@ The default size is the arithmetic mean rounded once to the nearest 0.5 sprint. 
 
 One sprint is two weeks. Each person's contribution is `capacity × (sprints − holiday weeks / 2)`. For example, with six sprints and two holiday weeks, someone at 0.6 capacity contributes three person-sprints. Holidays may cover the entire calendar period, and each person's contribution bottoms out at zero. The team's capacity is the sum of all contributions. Capacity, holiday weeks and estimates accept up to two decimal places. Allocation uses integer units internally.
 
-The planner deducts blocked time and accepted dependencies before taking whole objectives in priority order. The first objective that would exceed the balance and everything below it are marked **Below the line**. In a six-sprint example with 30 available person-sprints, Interrupt / MRO reserves 6, innovation reserves 3 and accepted requests reserve 5. The remaining 16 can fund objectives.
+The planner deducts blocked time and accepted dependencies before taking whole objectives in priority order. The first sized objective that would exceed the balance and all lower-priority sized objectives are marked **Below the line**. In a six-sprint example with 30 available person-sprints, Interrupt / MRO reserves 6, innovation reserves 3 and accepted requests reserve 5. The remaining 16 can fund objectives.
 
 ## Configuration
 

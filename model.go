@@ -128,12 +128,12 @@ func (p Plan) validate() error {
 		if !validDescription(o.Description) {
 			return errors.New("Use up to 4,000 characters of plain text for the objective description.")
 		}
-		if !checkID(o.ID) || !validText(o.Title, 180) || !validNumber(o.Size, 0.01, 10000) || !validLink(o.Jira) || !identifier.MatchString(o.Icon) {
+		if !checkID(o.ID) || !validText(o.Title, 180) || !o.validSize(true) || !validLink(o.Jira) || !identifier.MatchString(o.Icon) {
 			return errors.New("Check objective titles, positive sprint sizes and Jira URLs.")
 		}
 	}
 	for _, d := range p.Dependencies {
-		if !checkID(d.ID) || !validText(d.Title, 180) || !validText(d.From, 80) || !validNumber(d.Size, 0.01, 10000) || (d.Status != "accepted" && d.Status != "pending" && d.Status != "refused") {
+		if !checkID(d.ID) || !validText(d.Title, 180) || !validText(d.From, 80) || !d.validSize(false) || (d.Status != "accepted" && d.Status != "pending" && d.Status != "refused") {
 			return errors.New("Check each dependency's title, requesting team, size and decision.")
 		}
 	}
@@ -154,24 +154,24 @@ func sampleTeam(now time.Time) Team {
 			},
 			Objectives: []Objective{
 				{
-					ID: "o1", Title: "Launch self-service onboarding", Sizing: Sizing{Size: 6}, Jira: "https://example.atlassian.net/browse/PLAT-142", Icon: "rocket",
+					ID: "o1", Title: "Launch self-service onboarding", Sizing: sized(6), Jira: "https://example.atlassian.net/browse/PLAT-142", Icon: "rocket",
 					Description: "Let new teams create a workspace and invite teammates without a support ticket.\nTarget 80% of new teams completing setup in their first session.",
 				},
 				{
-					ID: "o2", Title: "Reduce API latency by 40%", Sizing: Sizing{Size: 4}, Jira: "https://example.atlassian.net/browse/PLAT-138", Icon: "gauge",
+					ID: "o2", Title: "Reduce API latency by 40%", Sizing: sized(4), Jira: "https://example.atlassian.net/browse/PLAT-138", Icon: "gauge",
 					Description: "Bring p95 response time on the busiest API endpoints from 500 ms to 300 ms under peak traffic.",
 				},
-				{ID: "o3", Title: "Enable SSO for enterprise customers", Sizing: Sizing{Size: 5}, Jira: "https://example.atlassian.net/browse/PLAT-151", Icon: "shield"},
-				{ID: "o4", Title: "Improve analytics dashboard", Sizing: Sizing{Size: 3}, Jira: "https://example.atlassian.net/browse/PLAT-127", Icon: "chart"},
-				{ID: "o5", Title: "Automate deployment pipelines", Sizing: Sizing{Size: 4}, Jira: "https://example.atlassian.net/browse/PLAT-156", Icon: "workflow"},
-				{ID: "o6", Title: "Migrate legacy billing service", Sizing: Sizing{Size: 5}, Jira: "https://example.atlassian.net/browse/PLAT-162", Icon: "database"},
-				{ID: "o7", Title: "Build developer documentation hub", Sizing: Sizing{Size: 4}, Jira: "", Icon: "book"},
-				{ID: "o8", Title: "Add AI-powered search", Sizing: Sizing{Size: 3}, Jira: "https://example.atlassian.net/browse/PLAT-169", Icon: "sparkles"},
+				{ID: "o3", Title: "Enable SSO for enterprise customers", Sizing: sized(5), Jira: "https://example.atlassian.net/browse/PLAT-151", Icon: "shield"},
+				{ID: "o4", Title: "Improve analytics dashboard", Sizing: sized(3), Jira: "https://example.atlassian.net/browse/PLAT-127", Icon: "chart"},
+				{ID: "o5", Title: "Automate deployment pipelines", Sizing: sized(4), Jira: "https://example.atlassian.net/browse/PLAT-156", Icon: "workflow"},
+				{ID: "o6", Title: "Migrate legacy billing service", Sizing: sized(5), Jira: "https://example.atlassian.net/browse/PLAT-162", Icon: "database"},
+				{ID: "o7", Title: "Build developer documentation hub", Sizing: sized(4), Jira: "", Icon: "book"},
+				{ID: "o8", Title: "Add AI-powered search", Sizing: sized(3), Jira: "https://example.atlassian.net/browse/PLAT-169", Icon: "sparkles"},
 			},
 			Dependencies: []Dependency{
-				{"d1", "Expose customer events API", "Growth", Sizing{Size: 3}, "accepted"},
-				{"d2", "Support audit log export", "Security", Sizing{Size: 2}, "accepted"},
-				{"d3", "Add usage metering webhooks", "Billing", Sizing{Size: 2}, "pending"},
+				{"d1", "Expose customer events API", "Growth", sized(3), "accepted"},
+				{"d2", "Support audit log export", "Security", sized(2), "accepted"},
+				{"d3", "Add usage metering webhooks", "Billing", sized(2), "pending"},
 			},
 		},
 	}}

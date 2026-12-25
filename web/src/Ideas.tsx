@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ArrowRight, Heart, Lightbulb, Plus, Search, X } from 'lucide-react'
 import { DraftFields, JiraField } from './Editors'
 import { Jira } from './Objectives'
+import { optionalEstimate } from './Sizing'
 import { EditMenu } from './TeamViews'
 import { preferredIdeas, quarterLabel, type Idea, type IdeaEdit, type Plan } from './planning'
 import { Dialog, Form, field, ObjectiveDescription, type Close } from './ui'
@@ -242,15 +243,15 @@ export function MoveIdeasDialog({
             description,
             jira,
             icon: 'target',
-            size: Number(field(form, id)),
+            size: optionalEstimate(form, id),
           }))
           save({ objectives: [...plan.objectives, ...additions] })
         }}
       >
         {error}
         <p>
-          Enter your estimates in sprints. These ideas will leave the team pool and join the end of the
-          plan in preference order.
+          These ideas join the end of the plan in preference order. Estimates are optional. Leave any
+          field blank to estimate later.
         </p>
         {ideas.map((idea, index) => (
           <label key={idea.id} className="batch-estimate">
@@ -265,13 +266,12 @@ export function MoveIdeasDialog({
               max="10000"
               step=".01"
               placeholder="Sprints"
-              required
             />
           </label>
         ))}
         <p>
-          Team averages round to the nearest half sprint. You can adjust priorities and override sizes in
-          the planner.
+          Unsized objectives stay out of capacity calculations. Estimates round to the nearest half
+          sprint.
         </p>
       </Form>
     </Dialog>

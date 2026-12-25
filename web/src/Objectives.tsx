@@ -21,6 +21,7 @@ import {
   ArrowUpRight,
   Check,
   CircleCheck,
+  CircleHelp,
   CircleMinus,
   Ellipsis,
   GripVertical,
@@ -32,7 +33,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { jiraKey, sprints, type Objective, type Summary } from './planning'
+import { jiraKey, sprints, type Objective, type ObjectiveStatus, type Summary } from './planning'
 import { SizeButton } from './Sizing'
 import { Menu, ObjectiveDescription, ObjectiveIcon } from './ui'
 
@@ -66,22 +67,12 @@ type Actions = {
 type RowProps = Actions & {
   item: Objective
   index: number
-  planned: boolean
+  status: ObjectiveStatus
   move: (from: number, to: number) => void
   last: boolean
   draggable: boolean
 }
-function ObjectiveRow({
-  item,
-  index,
-  planned,
-  estimate,
-  edit,
-  remove,
-  move,
-  last,
-  draggable,
-}: RowProps) {
+function ObjectiveRow({ item, index, status, estimate, edit, remove, move, last, draggable }: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !draggable,
@@ -125,9 +116,19 @@ function ObjectiveRow({
         <SizeButton item={item} onClick={() => estimate(item)} />
       </div>
       <div role="cell" className="status-cell">
-        <span className={'badge ' + (planned ? 'accepted' : 'below')}>
-          {planned ? <CircleCheck /> : <CircleMinus />}
-          {planned ? 'In plan' : 'Below the line'}
+        <span
+          className={
+            'badge ' + (status === 'Unsized' ? 'unsized' : status === 'In plan' ? 'accepted' : 'below')
+          }
+        >
+          {status === 'Unsized' ? (
+            <CircleHelp />
+          ) : status === 'In plan' ? (
+            <CircleCheck />
+          ) : (
+            <CircleMinus />
+          )}
+          {status}
         </span>
       </div>
       <div role="cell" className="actions">
@@ -182,7 +183,7 @@ function ObjectiveRow({
   )
 }
 
-const filters = ['All objectives', 'In plan', 'Below the line'] as const
+const filters = ['All objectives', 'In plan', 'Below the line', 'Unsized'] as const
 type Filter = (typeof filters)[number]
 
 export function Objectives({
@@ -215,7 +216,7 @@ export function Objectives({
     .map((item, index) => ({ item, index }))
     .filter(
       ({ item, index }) =>
-        (filter === filters[0] || (filter === filters[1]) === index < stats.count) &&
+        (filter === filters[0] || filter === stats.statuses[index]) &&
         (!search ||
           [item.title, item.jira, item.description].some((text) =>
             text?.toLowerCase().includes(search),
@@ -309,7 +310,7 @@ export function Objectives({
           >
             {visible.map(({ item, index }) => (
               <div key={item.id} role="rowgroup">
-                {index === stats.count && !filtered && (
+                {index === stats.cutoff && !filtered && (
                   <div className="cutoff" role="row">
                     <span role="cell">
                       Capacity limit · {sprints(Math.max(0, stats.remaining))} left
@@ -319,7 +320,7 @@ export function Objectives({
                 <ObjectiveRow
                   item={item}
                   index={index}
-                  planned={index < stats.count}
+                  status={stats.statuses[index]}
                   edit={edit}
                   estimate={estimate}
                   remove={remove}

@@ -5,12 +5,23 @@ import (
 	"math"
 )
 
-// Size is the effective sprint cost used throughout the planner. Existing
-// snapshots with just a size keep it until the first estimate is submitted.
+// A nil size is an unsized objective. Older snapshots with only a numeric
+// size keep that cost until the first estimate is submitted.
 type Sizing struct {
-	Size      float64            `json:"size"`
+	Size      *float64           `json:"size,omitempty"`
 	Estimates map[string]float64 `json:"estimates,omitempty"`
 	Override  *float64           `json:"override,omitempty"`
+}
+
+func sized(value float64) Sizing {
+	return Sizing{Size: &value}
+}
+
+func (s Sizing) validSize(optional bool) bool {
+	if s.Size == nil {
+		return optional && len(s.Estimates) == 0 && s.Override == nil
+	}
+	return validNumber(*s.Size, 0.01, 10000)
 }
 
 // Only the authenticated user's own estimate can be written. Omitting either
@@ -41,7 +52,7 @@ func (s *Sizing) apply(edit SizingEdit, username string) error {
 		s.Override = edit.Override
 	}
 	if s.Override != nil {
-		s.Size = *s.Override
+		s.Size = s.Override
 		return nil
 	}
 	if len(s.Estimates) == 0 {
@@ -54,7 +65,8 @@ func (s *Sizing) apply(edit SizingEdit, username string) error {
 		sum += int64(math.Round(value * 100))
 	}
 	n := int64(len(s.Estimates))
-	s.Size = float64(max(1, (sum+25*n)/(50*n))) / 2
+	size := float64(max(1, (sum+25*n)/(50*n))) / 2
+	s.Size = &size
 	return nil
 }
 
@@ -79,11 +91,14 @@ func (p Plan) reconcileSizes(previous Plan, edit *SizingEdit, username string) e
 		if saved, ok := prior[id]; ok {
 			*s = *saved
 		} else {
-			// A new item starts with its creator's estimate, even if copied
-			// from a different quarter. Never import another quarter's votes.
+			// Never import another quarter's votes. Only credit the creator
+			// if they provided an initial estimate.
 			first := s.Size
 			*s = Sizing{}
-			if err := s.apply(SizingEdit{Estimate: &first}, username); err != nil {
+			if first == nil {
+				continue
+			}
+			if err := s.apply(SizingEdit{Estimate: first}, username); err != nil {
 				return err
 			}
 		}

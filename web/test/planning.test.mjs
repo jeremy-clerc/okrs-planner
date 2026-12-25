@@ -10,6 +10,7 @@ import {
   periodDays,
   weekLabel,
   planFor,
+  preferredIdeas,
   summarize,
   roundedMean,
   defaultBlocks,
@@ -248,4 +249,24 @@ test('rounded sprint count drives holiday-adjusted capacity, blocked time and th
   )
   assert.equal(holidayLimit(shorter.sprints, shorter.period), 12.85)
   assert.equal(availableFor({ capacity: 1, holidays: 12.5 }, shorter.sprints), 0)
+})
+
+test('ideas sort by preference count, preserve insertion order on ties and identify the current vote', () => {
+  const ideas = [
+    { id: 'first' },
+    { id: 'second', preferences: { Ana: true } },
+    { id: 'third', preferences: { Bob: true, Ana: true } },
+    { id: 'fourth', preferences: { Bob: true } },
+  ]
+  assert.deepEqual(
+    preferredIdeas(ideas, 'Ana').map(({ idea, count, preferred }) => [idea.id, count, preferred]),
+    [
+      ['third', 2, true],
+      ['second', 1, true],
+      ['fourth', 1, false],
+      ['first', 0, false],
+    ],
+  )
+  assert.equal(ideas[0].id, 'first')
+  assert.deepEqual(preferredIdeas([], 'Ana'), [])
 })

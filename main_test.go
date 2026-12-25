@@ -95,6 +95,7 @@ func testAPI(t *testing.T, dsn string) {
 	}
 	testEstimates(t, h, path, saved, alice, bob)
 	testRankings(t, h, path, alice, bob)
+	testIdeas(t, h, alice, bob)
 	signedOut := signIn("")
 	if signedOut.MaxAge >= 0 {
 		t.Fatal("cookie should expire")

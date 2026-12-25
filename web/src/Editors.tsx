@@ -9,6 +9,7 @@ import {
   type Team,
   type Member,
   type Objective,
+  type Idea,
   type Dependency,
   type Plan,
   type SizingEdit,
@@ -21,7 +22,7 @@ function newID() {
 }
 
 export type Editor =
-  | { kind: 'objective'; item?: Objective }
+  | { kind: 'objective'; item?: Objective; idea?: Idea }
   | { kind: 'estimate'; item: Objective | Dependency }
   | { kind: 'member'; item?: Member }
   | { kind: 'dependency'; item?: Dependency }
@@ -37,8 +38,57 @@ type Props = Close & {
   account: Account
   save: (data?: Partial<Plan>, sizing?: SizingEdit) => void
 }
+export function DraftFields({ initial, label }: { initial?: Idea; label: string }) {
+  return (
+    <>
+      <label>
+        {label}
+        <input
+          name="title"
+          data-focus
+          required
+          maxLength={180}
+          pattern=".*\S.*"
+          defaultValue={initial?.title}
+          placeholder="What do you want to achieve?"
+        />
+      </label>
+      <label>
+        <span>
+          Description <small>(optional)</small>
+        </span>
+        <textarea
+          name="description"
+          rows={3}
+          maxLength={4000}
+          defaultValue={initial?.description}
+          placeholder="What should change, and how will you measure success?"
+        />
+      </label>
+    </>
+  )
+}
+export function JiraField({ initial }: { initial?: Idea }) {
+  return (
+    <label>
+      <span>
+        Jira link <small>(optional)</small>
+      </span>
+      <input
+        name="jira"
+        type="url"
+        pattern="https?://.+"
+        title="Enter a full http or https URL"
+        maxLength={2048}
+        defaultValue={initial?.jira}
+        placeholder="https://company.atlassian.net/browse/…"
+      />
+    </label>
+  )
+}
 function ObjectiveEditor({
   item,
+  idea,
   plan,
   team,
   quarter,
@@ -46,7 +96,7 @@ function ObjectiveEditor({
   error,
   account,
   ...rest
-}: Props & { item?: Objective }) {
+}: Props & { item?: Objective; idea?: Idea }) {
   const [icon, setIcon] = useState(item?.icon ?? 'target')
   const [copy, setCopy] = useState('')
   const originalIndex = item
@@ -54,7 +104,7 @@ function ObjectiveEditor({
     : plan.objectives.length
   // Only offer the most recent version of an objective missing from this quarter.
   const pool = new Map<string, { objective: Objective; q: string }>()
-  if (!item)
+  if (!item && !idea)
     for (const q of Object.keys(team.plans).sort().reverse()) {
       if (q === quarter) continue
       for (const o of team.plans[q].objectives) {
@@ -65,7 +115,7 @@ function ObjectiveEditor({
   const initial = item ?? pool.get(copy)?.objective
   function saveObjective(form: FormData) {
     const value = {
-      id: initial?.id ?? newID(),
+      id: initial?.id ?? idea?.id ?? newID(),
       title: field(form, 'title'),
       description: field(form, 'description'),
       size: item?.size ?? Number(field(form, 'size')),
@@ -77,20 +127,34 @@ function ObjectiveEditor({
     save({ objectives }, sizingChange(form, value.id, item))
   }
   return (
-    <Dialog title={item ? 'Edit objective' : 'Add objective'} onClose={rest.onClose}>
-      <Form {...rest} submit={item ? 'Save changes' : 'Add objective'} onSave={saveObjective}>
+    <Dialog
+      title={item ? 'Edit objective' : idea ? 'Move to ' + quarterLabel(quarter) : 'Reuse objective'}
+      onClose={rest.onClose}
+    >
+      <Form
+        {...rest}
+        submit={item ? 'Save changes' : idea ? 'Move to objectives' : 'Add objective'}
+        onSave={saveObjective}
+      >
         {error}
+        {idea && (
+          <p>
+            Set an estimate and priority. Saving moves this idea out of the team pool and into{' '}
+            {quarterLabel(quarter)}.
+          </p>
+        )}
         {!!pool.size && (
           <label>
             Start from
             <select
+              required
               value={copy}
               onChange={(e) => {
                 setCopy(e.target.value)
                 setIcon(pool.get(e.target.value)?.objective.icon ?? 'target')
               }}
             >
-              <option value="">New objective</option>
+              <option value="">Choose an objective</option>
               {[...pool.values()].map(({ objective, q }) => (
                 <option key={objective.id} value={objective.id}>
                   {quarterLabel(q)} · {objective.title}
@@ -99,32 +163,7 @@ function ObjectiveEditor({
             </select>
           </label>
         )}
-        <label>
-          Objective
-          <input
-            key={'t' + copy}
-            name="title"
-            data-focus
-            required
-            maxLength={180}
-            pattern=".*\S.*"
-            defaultValue={initial?.title}
-            placeholder="What do you want to achieve?"
-          />
-        </label>
-        <label>
-          <span>
-            Description <small>(optional)</small>
-          </span>
-          <textarea
-            key={'d' + copy}
-            name="description"
-            rows={3}
-            maxLength={4000}
-            defaultValue={initial?.description}
-            placeholder="What should change, and how will you measure success?"
-          />
-        </label>
+        <DraftFields key={'fields' + copy} initial={initial ?? idea} label="Objective" />
         <div className="icon-field">
           Icon
           <div className="icon-options">
@@ -161,21 +200,7 @@ function ObjectiveEditor({
             />
           </label>
         </SizingFields>
-        <label>
-          <span>
-            Jira link <small>(optional)</small>
-          </span>
-          <input
-            key={'j' + copy}
-            name="jira"
-            type="url"
-            pattern="https?://.+"
-            title="Enter a full http or https URL"
-            maxLength={2048}
-            defaultValue={initial?.jira}
-            placeholder="https://company.atlassian.net/browse/…"
-          />
-        </label>
+        <JiraField key={'jira' + copy} initial={initial ?? idea} />
       </Form>
     </Dialog>
   )
@@ -208,7 +233,7 @@ export function EditorDialog({ editor, ...props }: Props & { editor: Editor }) {
       )
     }
     case 'objective':
-      return <ObjectiveEditor item={editor.item} {...props} />
+      return <ObjectiveEditor item={editor.item} idea={editor.idea} {...props} />
     case 'member': {
       const m = editor.item
       function submit(form: FormData) {

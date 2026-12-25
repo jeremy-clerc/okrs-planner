@@ -6,6 +6,7 @@ import {
   Download,
   GitPullRequest,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Plus,
   UserRound,
@@ -21,6 +22,8 @@ import {
   exportCSV,
   planFor,
   summarize,
+  type IdeaEdit,
+  type Idea,
   type Plan,
   type SizingEdit,
   type Team,
@@ -31,6 +34,7 @@ import { EditorDialog, type Editor } from './Editors'
 import { BlockedTime, BlockedTimeDialog } from './BlockedTime'
 import { Overview } from './Overview'
 import { RankingDialog } from './Ranking'
+import { Ideas, IdeaDialog, MoveIdeasDialog, type IdeaPopup } from './Ideas'
 import { Objectives } from './Objectives'
 import { CapacityView, DependenciesView } from './TeamViews'
 
@@ -40,8 +44,16 @@ const tabs = [
     name: 'Planner',
     title: 'Quarterly plan',
     icon: LayoutDashboard,
-    action: 'Add objective',
-    kind: 'objective',
+    action: 'Choose ideas',
+    kind: 'choose',
+  },
+  {
+    id: 'ideas',
+    name: 'Ideas',
+    title: 'Pool of ideas',
+    icon: Lightbulb,
+    action: 'Add idea',
+    kind: 'idea',
   },
   {
     id: 'capacity',
@@ -65,6 +77,8 @@ type Tab = (typeof tabs)[number]
 type Operation = () => Promise<Team>
 type Popup =
   | Editor
+  | IdeaPopup
+  | { kind: 'moveIdeas'; ideas: Idea[] }
   | { kind: 'blocks' }
   | { kind: 'ranking'; teamView: boolean; justSaved?: boolean }
   | { kind: 'newTeam' }
@@ -86,6 +100,7 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [modal, setModal] = useState<Popup>()
+  const [moved, setMoved] = useState('')
   const [profile, setProfile] = useState(false)
   const pending = useRef<Operation | null>(null)
   const sequence = useRef(0)
@@ -108,6 +123,7 @@ function App() {
   async function load(id?: string, background = false) {
     const seq = ++sequence.current
     if (!background) {
+      setMoved('')
       setBusy(true)
       setError('')
     }
@@ -164,9 +180,11 @@ function App() {
   }
   function changeQuarter(q: string) {
     localStorage.setItem('quarter', q)
+    setMoved('')
     setQuarter(q)
   }
   function switchTab(t: Tab) {
+    setMoved('')
     setTab(t)
     setError('')
   }
@@ -194,7 +212,11 @@ function App() {
       }
       if (operation) {
         const next = await operation()
-        if (next.id !== team?.id) setTab(tabs[0])
+        if (next.id !== team?.id) switchTab(tabs[0])
+        if (modal?.kind === 'moveIdeas') setMoved(modal.ideas.length + ' ideas')
+        else if (modal?.kind === 'objective' && modal.idea) setMoved(modal.idea.title)
+        else if (modal?.kind === 'objective' && !modal.item) switchTab(tabs[0])
+        else setMoved('')
         setCurrent(next)
         setModal((current) =>
           current?.kind === 'ranking' && !current.teamView
@@ -352,9 +374,25 @@ function App() {
   const stats = summarize(plan)
   const save = (change?: Partial<Plan>, sizing?: SizingEdit) =>
     persist(() =>
-      api.update(team, { quarter, plan: change ? { ...plan, ...change } : undefined, sizing }),
+      api.update(team, {
+        quarter,
+        plan: change ? { ...plan, ...change } : undefined,
+        sizing,
+        promoteIdeas:
+          modal?.kind === 'moveIdeas'
+            ? modal.ideas.map((i) => i.id)
+            : modal?.kind === 'objective' && modal.idea
+              ? [modal.idea.id]
+              : undefined,
+      }),
     )
-  const add = () => show({ kind: tab.kind })
+  const saveIdea = (idea: IdeaEdit) => persist(() => api.update(team, { idea }))
+  const add = () => (tab.kind === 'choose' ? switchTab(tabs[1]) : show({ kind: tab.kind }))
+  const canReuse =
+    tab.id === 'ideas' &&
+    Object.values(team.plans).some((p) =>
+      p.objectives.some((o) => !plan.objectives.some((current) => current.id === o.id)),
+    )
   const pendingCount = plan.dependencies.filter((d) => d.status === 'pending').length
   return (
     <>
@@ -462,8 +500,13 @@ function App() {
                   Export
                 </button>
               )}
+              {canReuse && (
+                <button className="button" onClick={() => show({ kind: 'objective' })}>
+                  Reuse objective
+                </button>
+              )}
               <button className="button primary" onClick={add}>
-                <Plus />
+                {tab.id === 'planner' ? <Lightbulb /> : <Plus />}
                 {tab.action}
               </button>
             </div>
@@ -473,7 +516,7 @@ function App() {
               <Overview
                 plan={plan}
                 stats={stats}
-                capacity={() => switchTab(tabs[1])}
+                capacity={() => switchTab(tabs[2])}
                 help={() => show({ kind: 'help' })}
               />
               <BlockedTime plan={plan} stats={stats} edit={() => show({ kind: 'blocks' })} />
@@ -488,6 +531,30 @@ function App() {
                 remove={(o) => show({ kind: 'delete', list: 'objectives', id: o.id, name: o.title })}
                 reorder={(objectives) => save({ objectives })}
                 busy={busy}
+              />
+            </>
+          ) : tab.id === 'ideas' ? (
+            <>
+              {moved && (
+                <div className="move-notice row spread" role="status">
+                  <span>
+                    Moved <strong>{moved}</strong> to the objective pool.
+                  </span>
+                  <button className="text-button" onClick={() => switchTab(tabs[0])}>
+                    View plan
+                  </button>
+                </div>
+              )}
+              <Ideas
+                key={team.id + quarter}
+                ideas={team.ideas ?? []}
+                quarter={quarter}
+                userId={userId}
+                save={saveIdea}
+                edit={(item) => show({ kind: 'idea', item })}
+                remove={(item) => show({ kind: 'removeIdea', item })}
+                moveMany={(ideas) => show({ kind: 'moveIdeas', ideas })}
+                promote={(idea) => show({ kind: 'objective', idea })}
               />
             </>
           ) : tab.id === 'capacity' ? (
@@ -539,6 +606,12 @@ function App() {
               Accepted requests reserve their full size first, even if they exceed team capacity. Refused
               and pending requests cost nothing.
             </p>
+            <h3>Choose ideas</h3>
+            <p>
+              Use Ideas to suggest work for any quarter. Select a heart to mark a favorite. The most
+              preferred ideas appear first. Choose Move to objectives to estimate an idea and add it to
+              the selected quarter. Use Select multiple to move several ideas in preference order.
+            </p>
             <h3>Estimate together</h3>
             <p>
               Click the sprint size of an objective or dependency to add or change your estimate. Each
@@ -556,8 +629,8 @@ function App() {
             </p>
             <h3>Plan another quarter</h3>
             <p>
-              Use the quarter picker, then Add objective to bring in work from other quarters. Each
-              quarter keeps its own estimates and priorities.
+              Use the quarter picker, then Ideas and Reuse objective to bring in work from other
+              quarters. Each quarter keeps its own estimates and priorities.
             </p>
             <h3>Shared workspace</h3>
             <p>
@@ -593,7 +666,30 @@ function App() {
           apply={(objectives) => save({ objectives })}
         />
       )}
+      {(modal?.kind === 'idea' || modal?.kind === 'removeIdea') && (
+        <IdeaDialog
+          modal={modal}
+          save={saveIdea}
+          busy={busy}
+          onClose={close}
+          error={profile ? null : alert}
+        />
+      )}
+      {modal?.kind === 'moveIdeas' && (
+        <MoveIdeasDialog
+          ideas={modal.ideas}
+          plan={plan}
+          quarter={quarter}
+          busy={busy}
+          error={profile ? null : alert}
+          onClose={close}
+          save={save}
+        />
+      )}
       {modal &&
+        modal.kind !== 'moveIdeas' &&
+        modal.kind !== 'idea' &&
+        modal.kind !== 'removeIdea' &&
         modal.kind !== 'blocks' &&
         modal.kind !== 'ranking' &&
         modal.kind !== 'newTeam' &&

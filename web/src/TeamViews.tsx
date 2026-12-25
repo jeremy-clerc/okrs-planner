@@ -15,7 +15,7 @@ import {
   type Summary,
 } from './planning'
 
-function EditMenu({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) {
+export function EditMenu({ name, edit, remove }: { name: string; edit: () => void; remove: () => void }) {
   return (
     <Menu up label={'Actions for ' + name} trigger={<Ellipsis size={19} />}>
       {(close) => (

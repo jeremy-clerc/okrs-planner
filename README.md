@@ -55,10 +55,22 @@ For frontend development, run `go run .` on port 3000 and `npm run dev --prefix 
 2. Open **Team capacity**. Review the quarter length and add people with a capacity from 0 to 1 and their holiday weeks. A new quarter copies the most recent preceding roster, or the earliest saved roster if none precedes it. It starts with no holidays, dependencies, objectives or rankings. The first save creates an independent snapshot.
 3. Open **Blocked time** in Planner or Team capacity to adjust reservations.
 4. Review **Dependencies**. Accepted requests reserve their full size, even if they alone put the team over capacity. Pending and refused requests consume nothing. You can change any decision.
-5. In **Planner**, add objectives or reuse work from another quarter in the same team. Enter an estimate in sprints. An optional plain-text description (up to 4,000 characters) lets you draft the scope and success criteria before creating a Jira issue. Expand the preview in the objective pool, rankings or estimates to read it. Search and CSV exports include descriptions. If you add a Jira URL, the link opens in a new tab. No Jira credentials are required and no issue data is synchronized.
+5. Open **Ideas** or click **Choose ideas** in the planner. Mark favorites and choose which ones to move into the selected quarter.
 6. Use **Rank objectives** to build a team proposal, then **Apply to plan** to use it. Drag the handles, use the row menu, or edit the priority number. For keyboard reordering, focus a handle, press Space, use the arrow keys, then press Space again. Clear search and filters before dragging. **Export** downloads the quarter, roster, requests and ranked objectives as CSV.
 
 **Team capacity** shows how many sprints are used and how many remain after blocked time, accepted dependencies and objectives in the plan. A red number shows how far reservations exceed capacity.
+
+### From ideas to objectives
+
+The **Pool of ideas** belongs to the team across all quarters. Choose **Add idea** to suggest work with a title, an optional description (up to 4,000 characters) and an optional Jira URL. Estimates can wait until planning. Jira links open in a new tab. No Jira credentials are required and no issue data is synchronized.
+
+Select the heart beside an idea to prefer it. Each account can prefer any number of ideas once each. Select the heart again to withdraw a preference. Ideas with the most preferences come first, with ties in submission order. **My favorites** filters the list to your picks. Voting leaves capacity and quarterly rankings unchanged.
+
+- **Move to objectives** lets you review the description and Jira link, enter your estimate and choose the priority for one idea.
+- **Select multiple** lets you check several ideas and enter one estimate for each. The planner appends them in preference order. You can reorder them in the planner afterwards.
+- **Reuse objective** brings an existing objective from another quarter directly into the selected plan. It appears when the team has eligible work to reuse.
+
+Saving a move adds the objectives and removes the selected ideas and their preferences together. Canceling leaves the pool intact. Expand descriptions when reviewing ideas, ranking objectives or estimating work. Objective descriptions also appear in search and CSV exports.
 
 ### Calendar dates and sprint count
 
@@ -146,15 +158,15 @@ The backend discovers the provider and validates state, PKCE, token signature, i
 
 ### Moving demo votes to SSO
 
-Each account has a stable key derived from the issuer and subject (`sub`). Names and email addresses are display labels only. Existing demo rankings and estimates keep counting and remain separate from SSO contributions unless explicitly linked.
+Each account has a stable key derived from the issuer and subject (`sub`). Names and email addresses are display labels only. Existing demo idea preferences, rankings and estimates keep counting and remain separate from SSO contributions unless explicitly linked.
 
-To link historical votes, back up the database, stop other writers and verify the provider subject for each demo username. For one startup, set `OIDC_LEGACY_USERS` to a JSON object such as `{"Ana":"subject-from-provider"}`. The server transfers matching rankings and estimates across all teams and quarters in one transaction. If both accounts contributed to the same vote, startup stops and the transfer rolls back. Remove this setting after success. No migration is needed for an empty database.
+To link historical votes, back up the database, stop other writers and verify the provider subject for each demo username. For one startup, set `OIDC_LEGACY_USERS` to a JSON object such as `{"Ana":"subject-from-provider"}`. The server transfers matching idea preferences, rankings and estimates across all teams and quarters in one transaction. If both accounts contributed to the same vote, startup stops and the transfer rolls back. Remove this setting after success. No migration is needed for an empty database.
 
 ### Demo mode and collaboration
 
 Use demo mode only with a trusted group and a separate database. Everyone with network access can read all teams. Any chosen name permits edits. The server stores the name in an unsigned HTTP-only, SameSite=Lax cookie for one year. Signing out clears that cookie.
 
-The server stores versioned JSON quarter snapshots per team. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
+The server stores a team-wide idea pool and versioned quarterly snapshots. On first startup after upgrading from v0.0.2, it adds an empty ideas column to existing teams. Changes are validated and saved atomically with a revision check. The UI checks for updates on focus and every 15 seconds outside forms. Idea preferences, personal rankings and individual sprint estimates merge with the latest plan and retain other users’ contributions. For competing plan or override changes, the stale write receives HTTP 409. The UI reloads the team and asks the editor to reapply their change. This design favors small teams and modest plan sizes. A full plan edit sends the selected quarter. Estimate-only edits send the item ID and estimate. The server rewrites one team record per save.
 
 ## Continuous integration and releases
 

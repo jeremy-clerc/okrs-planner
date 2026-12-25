@@ -23,6 +23,7 @@ func TestAccountMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		team.Ideas = []Idea{{ID: "test", Title: "Test", Preferences: map[string]bool{"Ana": true}}}
 		team.Plans = sampleTeam(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)).Plans
 		p := team.Plans["2026-Q1"]
 		p.Rankings = Rankings{"Ana": {"o1", "o2"}, "Bob": {"o2"}}
@@ -59,6 +60,9 @@ func TestAccountMigration(t *testing.T) {
 		changed, err := loadTeam(ctx, db, first.ID)
 		if err != nil || changed.Revision != first.Revision+1 {
 			t.Fatal("migration should only write once", err)
+		}
+		if !changed.Ideas[0].Preferences[key] || changed.Ideas[0].Preferences["Ana"] {
+			t.Fatal("idea preference not migrated")
 		}
 		p := changed.Plans["2026-Q1"]
 		if len(p.Rankings[key]) != 2 || len(p.Rankings["Bob"]) != 1 || p.Rankings["Ana"] != nil || p.Objectives[0].Estimates[key] != 6 || p.Dependencies[0].Estimates[key] != 3 || p.Names[key] != "Ana" {

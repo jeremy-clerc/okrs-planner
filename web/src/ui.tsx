@@ -47,7 +47,7 @@ export function ObjectiveIcon({ name }: { name: string }) {
   )
 }
 
-export function ObjectiveDescription({ item }: { item: Objective }) {
+export function ObjectiveDescription({ item }: { item: Pick<Objective, 'title' | 'description'> }) {
   if (!item.description) return null
   return (
     <details className="objective-description">

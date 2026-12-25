@@ -1,4 +1,4 @@
-import type { Team, TeamRef, Plan, SizingEdit } from './planning'
+import type { Team, TeamRef, Plan, SizingEdit, IdeaEdit } from './planning'
 
 export type Account = { username: string; userId: string; oidc: boolean }
 
@@ -28,7 +28,16 @@ export const api = {
   create: (name: string) => request<Team>('teams', 'POST', { name }),
   update: (
     team: Team,
-    change: { quarter: string; plan?: Plan; sizing?: SizingEdit; ranking?: string[] } | { name: string },
+    change:
+      | {
+          quarter: string
+          plan?: Plan
+          sizing?: SizingEdit
+          ranking?: string[]
+          promoteIdeas?: string[]
+        }
+      | { idea: IdeaEdit }
+      | { name: string },
   ) => request<Team>('teams/' + team.id, 'PATCH', { revision: team.revision, ...change }),
   logout: () => request('auth/logout', 'POST', {}),
   identify: (username: string) => request<{ username: string }>('session', 'POST', { username }),

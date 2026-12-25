@@ -8,19 +8,24 @@ import (
 )
 
 type teamUpdate struct {
-	Ranking  []string    `json:"ranking"`
-	Revision int64       `json:"revision"`
-	Name     *string     `json:"name"`
-	Quarter  string      `json:"quarter"`
-	Plan     *Plan       `json:"plan"`
-	Sizing   *SizingEdit `json:"sizing"`
+	Idea         *IdeaEdit   `json:"idea"`
+	PromoteIdeas []string    `json:"promoteIdeas"`
+	Ranking      []string    `json:"ranking"`
+	Revision     int64       `json:"revision"`
+	Name         *string     `json:"name"`
+	Quarter      string      `json:"quarter"`
+	Plan         *Plan       `json:"plan"`
+	Sizing       *SizingEdit `json:"sizing"`
 }
 
 // Individual preferences and estimates can merge into the latest snapshot.
 // Applying an order to the shared plan requires the exact revision reviewed.
 func (u teamUpdate) personalOnly() bool {
-	if u.Plan != nil || u.Name != nil {
+	if u.Plan != nil || u.Name != nil || len(u.PromoteIdeas) > 0 {
 		return false
+	}
+	if u.Idea != nil {
+		return u.Idea.Action == "prefer" || u.Idea.Action == "unprefer"
 	}
 	if u.Ranking != nil {
 		return u.Sizing == nil
@@ -29,6 +34,16 @@ func (u teamUpdate) personalOnly() bool {
 }
 
 func (u teamUpdate) apply(t *Team, user User) error {
+	if u.Idea != nil {
+		if u.Plan != nil || u.Sizing != nil || u.Ranking != nil || u.Name != nil || u.Quarter != "" || len(u.PromoteIdeas) > 0 {
+			return errors.New("Save idea changes separately from the plan.")
+		}
+		t.UpdatedBy = user.Name
+		return t.editIdea(*u.Idea, user.ID)
+	}
+	if len(u.PromoteIdeas) > 0 && (u.Plan == nil || u.Name != nil) {
+		return errors.New("Choose a quarterly plan for this idea.")
+	}
 	// Treat labels as server-owned metadata, just like individual votes.
 	if u.Plan != nil {
 		u.Plan.Names = t.Plans[u.Quarter].Names
@@ -77,6 +92,26 @@ func (u teamUpdate) apply(t *Team, user User) error {
 	}
 	if err := u.Plan.validate(); err != nil {
 		return err
+	}
+	if len(u.PromoteIdeas) > 0 {
+		before, after := previous.objectiveIDs(), u.Plan.objectiveIDs()
+		moving := make(map[string]bool, len(u.PromoteIdeas))
+		for _, id := range u.PromoteIdeas {
+			if moving[id] || before[id] || !after[id] {
+				return errors.New("Add each selected idea to the objective pool once.")
+			}
+			moving[id] = true
+		}
+		remaining := make([]Idea, 0, len(t.Ideas))
+		for _, idea := range t.Ideas {
+			if !moving[idea.ID] {
+				remaining = append(remaining, idea)
+			}
+		}
+		if len(remaining)+len(moving) != len(t.Ideas) {
+			return errConflict
+		}
+		t.Ideas = remaining
 	}
 	u.Plan.keepRankings(previous.Rankings)
 	t.Plans[u.Quarter] = *u.Plan

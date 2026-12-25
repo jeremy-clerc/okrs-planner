@@ -36,7 +36,24 @@ export type Plan = {
   dependencies: Dependency[]
 }
 export type TeamRef = { id: string; name: string; revision: number }
-export type Team = TeamRef & { plans: Record<string, Plan>; updatedBy: string }
+export type Idea = Pick<Objective, 'id' | 'title' | 'description' | 'jira'> & {
+  preferences?: Record<string, boolean>
+}
+export type IdeaEdit =
+  | { action: 'prefer' | 'unprefer' | 'remove'; id: string }
+  | ({ action: 'create' | 'edit'; id?: string } & Pick<Idea, 'title' | 'description' | 'jira'>)
+
+export function preferredIdeas(ideas: Idea[], userId: string) {
+  return ideas
+    .map((idea) => ({
+      idea,
+      count: Object.keys(idea.preferences ?? {}).length,
+      preferred: idea.preferences?.[userId] === true,
+    }))
+    .sort((a, b) => b.count - a.count)
+}
+
+export type Team = TeamRef & { ideas?: Idea[]; plans: Record<string, Plan>; updatedBy: string }
 
 // A partial list gets the same points for its first pick as a full one.
 // The current order breaks ties, including between unranked objectives.

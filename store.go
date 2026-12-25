@@ -39,6 +39,17 @@ func openStore(dsn string, seed bool) (*sql.DB, error) {
 	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS teams (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, revision BIGINT NOT NULL,
         updated_by TEXT NOT NULL, plans TEXT NOT NULL)`)
+	// Upgrade existing team rows in place. Keep ideas and plans under the
+	// same revision so a promotion is committed in one database update.
+	if err == nil && driver == "postgres" {
+		_, err = db.Exec(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS ideas TEXT NOT NULL DEFAULT '[]'`)
+	} else if err == nil {
+		var exists bool
+		err = db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('teams') WHERE name='ideas')`).Scan(&exists)
+		if err == nil && !exists {
+			_, err = db.Exec(`ALTER TABLE teams ADD COLUMN ideas TEXT NOT NULL DEFAULT '[]'`)
+		}
+	}
 	if err == nil && seed {
 		sample := sampleTeam(time.Now().UTC())
 		data, _ := json.Marshal(sample.Plans)
@@ -83,12 +94,15 @@ type teamStore interface {
 
 func loadTeam(ctx context.Context, db teamStore, id string) (Team, error) {
 	t := Team{ID: id}
-	var plans string
-	err := db.QueryRowContext(ctx, `SELECT name,revision,updated_by,plans FROM teams WHERE id=$1`, id).Scan(&t.Name, &t.Revision, &t.UpdatedBy, &plans)
+	var plans, ideas string
+	err := db.QueryRowContext(ctx, `SELECT name,revision,updated_by,plans,ideas FROM teams WHERE id=$1`, id).Scan(&t.Name, &t.Revision, &t.UpdatedBy, &plans, &ideas)
 	if err != nil {
 		return t, err
 	}
 	if err := json.Unmarshal([]byte(plans), &t.Plans); err != nil {
+		return t, err
+	}
+	if err := json.Unmarshal([]byte(ideas), &t.Ideas); err != nil {
 		return t, err
 	}
 	// Older automatic plans stored exact days / 14. Dates remain authoritative.
@@ -120,8 +134,12 @@ func saveTeam(ctx context.Context, db teamStore, t *Team) error {
 	if err != nil {
 		return err
 	}
-	err = db.QueryRowContext(ctx, `UPDATE teams SET name=$1,plans=$2,updated_by=$3,revision=revision+1
-        WHERE id=$4 AND revision=$5 RETURNING revision`, t.Name, string(plans), t.UpdatedBy, t.ID, t.Revision).Scan(&t.Revision)
+	ideas, err := json.Marshal(t.Ideas)
+	if err != nil {
+		return err
+	}
+	err = db.QueryRowContext(ctx, `UPDATE teams SET name=$1,plans=$2,updated_by=$3,ideas=$4,revision=revision+1
+        WHERE id=$5 AND revision=$6 RETURNING revision`, t.Name, string(plans), t.UpdatedBy, string(ideas), t.ID, t.Revision).Scan(&t.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errConflict
 	}

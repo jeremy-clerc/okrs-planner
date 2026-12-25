@@ -40,6 +40,15 @@ func migrateUsers(db *sql.DB, issuer, raw string) error {
 			return err
 		}
 		changed := false
+		for _, idea := range team.Ideas {
+			for name, key := range keys {
+				moved, err := moveVote(idea.Preferences, name, key)
+				if err != nil {
+					return fmt.Errorf("%s idea %s: %w", ref.ID, idea.ID, err)
+				}
+				changed = changed || moved
+			}
+		}
 		for quarter, p := range team.Plans {
 			items := p.sizes()
 			for name, key := range keys {

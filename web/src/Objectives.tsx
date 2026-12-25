@@ -36,7 +36,7 @@ import { jiraKey, sprints, type Objective, type Summary } from './planning'
 import { SizeButton } from './Sizing'
 import { Menu, ObjectiveDescription, ObjectiveIcon } from './ui'
 
-function Jira({ url }: { url: string }) {
+export function Jira({ url }: { url: string }) {
   if (!url) return <span className="muted">—</span>
   return (
     <a
@@ -352,7 +352,7 @@ export function Objectives({
               <strong>No objectives for this quarter</strong>
               <button className="text-button" onClick={add}>
                 <Plus />
-                Add objective
+                Choose ideas
               </button>
             </>
           )}

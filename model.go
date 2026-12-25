@@ -15,6 +15,7 @@ import (
 // A quarter is a snapshot. Later changes to the roster, estimates and priority
 // order must not affect earlier plans. Array order is the objective priority.
 type Team struct {
+	Ideas     []Idea          `json:"ideas,omitempty"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Revision  int64           `json:"revision"`
